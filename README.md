@@ -110,20 +110,31 @@ Meal Maestro is an AI-augmented recipe management platform. Users can store and 
 ### Prerequisites
 
 - Node.js >= 24
-- pnpm
+- pnpm (12.x — `corepack enable` or `npm install -g pnpm@12.6.0`)
+- Git
+
+### Setting up your own fork
+
+If you are setting up your own copy of Meal Maestro (including non-developers using an AI assistant), follow the complete account and setup guide:
+
+**[docs/fork-setup.md](docs/fork-setup.md)** (Windows PowerShell-focused, also covers accounts, services, and deployment)
+
+You will create your own free-tier accounts for **Neon** (database + auth; required), optionally **Google Cloud** (Google sign-in), **OpenAI** (AI features), **Cloudflare R2** (recipe images), **Resend** (alert emails), and **Vercel** (hosting). Never reuse the maintainer's secrets or production database.
 
 ### Installation
 
 ```bash
-# 1. Clone
+# 1. Clone your fork
 git clone https://github.com/your-username/meal-maestro.git
 cd meal-maestro
 
 # 2. Install dependencies
 pnpm install
 
-# 3. Pull environment variables (recommended — requires Vercel access)
-npx vercel env pull .env.local
+# 3. Create your environment file and fill in your own values
+#    Windows PowerShell: Copy-Item .env.example .env.local
+#    macOS/Linux:        cp .env.example .env.local
+cp .env.example .env.local
 
 # 4. Apply database migrations
 pnpm db:migrate
@@ -136,13 +147,9 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ### Environment Variables
 
-The easiest way to get all required variables is:
+Use [`.env.example`](.env.example) as the template and follow [`docs/fork-setup.md`](docs/fork-setup.md) for step-by-step instructions on where to get each value.
 
-```bash
-npx vercel env pull .env.local
-```
-
-Key variable groups: Neon database URL & auth credentials, Cloudflare R2 bucket/keys, OpenAI API key, Resend API key, and app URL. See the Vercel dashboard or ask the maintainer for details.
+Key variable groups: Neon database URL & auth credentials, Cloudflare R2 bucket/keys, OpenAI API key, Resend API key, and app URL. The maintainer's Vercel project can be pulled with `npx vercel env pull .env.local`, but a fork must use its own `.env.local`.
 
 ---
 
@@ -170,7 +177,7 @@ src/
 ├── types/                     # TypeScript type declarations
 └── __tests__/                 # Unit & integration tests
 drizzle/                       # Database migrations
-messages/                      # i18n translation files (nl.json, en.json)
+src/messages/                  # i18n translation files (nl.json, en.json)
 public/                        # Static assets & PWA manifest
 ```
 
@@ -277,7 +284,7 @@ generated release notes are the source of truth for new releases; the committed
 - **Thin API routes** — route handlers stay under ~50 lines and delegate to services in `src/lib/`
 - **camelCase → snake_case** — all Drizzle query results must be mapped before returning from API routes
 - **Cost tracking** — AI usage is tracked per-user per-month; automated email alerts fire when thresholds are exceeded (see `src/config/usage-limits.ts`)
-- **i18n routing** — all user-facing pages live under `[locale]`; middleware handles locale detection and redirection
+- **i18n routing** — all user-facing pages live under `[locale]`; `src/proxy.ts` (Next.js 16's renamed middleware) handles locale detection and redirection
 
 ---
 
