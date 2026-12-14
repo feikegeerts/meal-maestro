@@ -59,6 +59,7 @@ Database & ORM:
 
 ## Environment & Setup Commands
 
+- Runtime: Node.js **24.x** (`.nvmrc` is `24`; `package.json` `engines.node` is pinned to `24.x` so Vercel stays on Node 24 instead of auto-upgrading to a newer major). Keep CI workflows on Node 24 and GitHub Actions on Node-24-compatible major versions.
 - Install dependencies: `pnpm install`
 - Start dev server: `pnpm dev` (Next.js @ localhost:3000)
 - Type check: `pnpm type-check` (`tsc --noEmit`)

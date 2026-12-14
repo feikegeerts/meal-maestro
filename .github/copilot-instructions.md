@@ -4,7 +4,7 @@ Read `AGENTS.md` first — it is the primary guide for AI agents working in this
 
 Key repository rules:
 
-- Stack: Next.js 16 (App Router) + TypeScript + Tailwind CSS v4 + Drizzle ORM over Neon (Postgres) + Neon Auth (Better Auth) + OpenAI + Cloudflare R2.
+- Stack: Next.js 16 (App Router) + TypeScript + Tailwind CSS v4 + Drizzle ORM over Neon (Postgres) + Neon Auth (Better Auth) + OpenAI + Cloudflare R2. Runtime: Node.js 24.x (pinned in `package.json` engines and `.nvmrc`).
 - Package manager: pnpm. Use `pnpm verify` (type-check + lint + unit + integration tests) or at least `pnpm lint` and relevant tests before finishing.
 - Tests run with **Vitest**, not Jest (`vi.mock`, `vi.fn`, `vi.hoisted`). Test files live in `src/__tests__/` and `src/lib/__tests__/`.
 - Next.js middleware lives in `src/proxy.ts` (renamed from middleware in Next.js 16).

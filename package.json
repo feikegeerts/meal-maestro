@@ -3,7 +3,7 @@
   "version": "3.8.2",
   "private": true,
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "next dev --webpack",
@@ -86,7 +86,7 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
     "@types/mustache": "^4.2.6",
-    "@types/node": "^26.6.3",
+    "@types/node": "^24.19.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/sanitize-html": "^2.16.1",
