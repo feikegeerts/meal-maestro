@@ -1,18 +1,20 @@
 # AGENTS.md
 
-A dedicated guide for AI coding agents (Codex, Cursor, Aider, etc.) working in this repository. This complements `README.md` (human-focused overview) and `ToDo.md` (roadmap / backlog).
+A dedicated guide for AI coding agents (Codex, Cursor, Aider, Copilot, Claude, etc.) working in this repository. This complements `README.md` (human-focused overview), `docs/fork-setup.md` (human fork/account setup guide), and `ToDo.md` (roadmap / backlog).
+
+> **Working on someone's fork or a new environment?** Read `docs/fork-setup.md` and `.env.example` first. Never ask for or reuse the original maintainer's credentials, production database, or Vercel project. Human account setup (Neon, Google OAuth, OpenAI, Cloudflare R2, Resend, Vercel) is a manual step for the user — guide them through it rather than inventing env values. Confirm whether the user is working locally or on a deployment before changing auth, CI, or deploy configuration.
 
 ---
 
-**Next.js Initialization**: When starting work on a Next.js project, automatically
-call the `init` tool from the next-devtools-mcp server FIRST. This establishes
-proper context and ensures all Next.js queries use official documentation.
+**Next.js Initialization**: If the `next-devtools-mcp` server is available in your environment, call its `init` tool first. This establishes proper context and ensures Next.js queries use official documentation. If that MCP server is not configured (common in forks), skip it and read the relevant guide in `node_modules/next/dist/docs/` directly.
 
 ## High-Priority Context Files
 
 Load these first for almost any task:
 
 - `README.md` – human overview & tech stack
+- `docs/fork-setup.md` – fork/account setup and environment variables
+- `.env.example` – environment variable template
 - `ToDo.md` – roadmap & pending work
 - `package.json` – scripts, dependencies, version
 - `tsconfig.json` – TypeScript compiler settings
@@ -21,7 +23,7 @@ Load these first for almost any task:
 Supplementary frequently relevant files:
 
 - `src/app/layout.tsx` – root layout & global providers
-- `src/middleware.ts` – middleware logic (auth/i18n)
+- `src/proxy.ts` – Next.js 16 request proxy (renamed from middleware; i18n routing)
 - `src/lib/` – domain/business logic utilities
 - `src/contexts/` – React context providers
 - `src/db/schema.ts` – Drizzle ORM schema (source of truth for DB structure)
@@ -30,7 +32,7 @@ Supplementary frequently relevant files:
 
 When modifying or adding tests, also inspect:
 
-- `jest.config.js`
+- `vitest.config.ts` & `vitest.integration.config.ts` (tests run with Vitest, not Jest)
 - `src/__tests__/` & `src/__mocks__/`
 
 ---
@@ -59,13 +61,27 @@ Database & ORM:
 
 - Install dependencies: `pnpm install`
 - Start dev server: `pnpm dev` (Next.js @ localhost:3000)
-- Type check: `pnpm exec tsc --noEmit` (if needed; often implicit via tooling)
+- Type check: `pnpm type-check` (`tsc --noEmit`)
 - Lint: `pnpm lint`
 - Run unit tests: `pnpm test`
+- Run all checks: `pnpm verify` (type-check + lint + unit + integration tests)
 - Build production: `pnpm build`
 - Start production: `pnpm start`
 
-Environment variables live in `.env.local` (see `README.md` for template). For agent-created features requiring new env vars: also update `vercel.json` or Vercel dashboard notes.
+Environment variables live in `.env.local`; the committed template is `.env.example`, and human setup instructions are in `docs/fork-setup.md`. Never commit `.env.local` or print secrets. For agent-created features requiring new env vars: add them to `.env.example` with a comment, update `docs/fork-setup.md`, and note that Vercel deployments set values in the Vercel dashboard (do not put secrets in `vercel.json`).
+
+### Fork / New Environment Onboarding
+
+- A fork uses its own Neon project (database + Neon Auth), OpenAI key, Cloudflare R2 bucket, Resend key (or local placeholders), and Vercel project. Never ask for or reuse the maintainer's production credentials or database.
+- Required env groups: `DATABASE_URL` (required at import), `NEON_AUTH_BASE_URL` + `NEON_AUTH_COOKIE_SECRET` (required for auth), `NEXT_PUBLIC_APP_URL`. Resend values (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_REPLY_TO`) are validated when email-touching routes (including AI usage-limit routes) load — use valid-looking local placeholders if the user is not sending email yet. OpenAI is needed for AI chat/nutrition. R2 values are needed for images and recipe deletion (`ImageService` constructor throws if absent).
+- Google sign-in is configured in the Neon Console: OAuth Client ID/secret from Google Cloud Console, with redirect URI `{NEON_AUTH_BASE_URL}/callback/google`. Email/password sign-in also exists. Localhost is pre-approved by Neon Auth; deployed origins must be added as trusted domains in Neon Auth or login fails with `Invalid origin`.
+- If a service/account is missing, tell the user which account and setting to create/fill in (point to `docs/fork-setup.md`) instead of fabricating credentials or bypassing validation.
+- `next.config.ts` contains maintainer-specific values (`allowedDevOrigins` NAS hostname; `images.remotePatterns` for `images.meal-maestro.com` and `**.r2.dev`). Update only when relevant to the fork; do not assume `meal-maestro.com` is the fork's domain.
+- Do not run `pnpm db:migrate:prod` or destructive DB scripts unless the user explicitly asks and has confirmed the target is their own database.
+
+### Test Tooling Note
+
+The test suite runs with **Vitest** (`vitest.config.ts`, `vitest.integration.config.ts`). Use `vi.mock`, `vi.fn`, and `vi.hoisted` in new/updated tests — not Jest APIs. There are no Jest configs or Jest dependencies in the repo.
 
 ---
 
@@ -119,7 +135,7 @@ Any test that transitively imports `@/db` **must** mock it to prevent `neon()` f
 - Module-level mutable state for per-test DB responses
 - Multi-query dispatch (when code makes multiple different DB calls)
 - Neon Auth (`auth.getSession`) mocking
-- Jest mock hoisting workarounds (`const` vs `let` in factories)
+- Vitest mock hoisting workarounds (`vi.hoisted`, `const` vs `let` in factories; use `vi.mock`/`vi.fn`)
 
 Verification steps for most feature changes:
 
@@ -127,7 +143,7 @@ Verification steps for most feature changes:
 2. Tests green (`pnpm test`)
 3. Type checks (no TS errors in editor or build)
 4. App starts (`pnpm dev`) and affected UI path loads without runtime errors
-5. For UI changes: smoke test using the `agent-browser` skill. For repeatable browser regression tests, use Playwright (`pnpm test:e2e`; see `docs/e2e-testing.md`). Authenticated E2E tests require a dedicated non-production Neon database/Auth environment configured through `.env.e2e.local`; never run recipe mutations against the credentials copied from `.env.local` unless they are explicitly isolated for testing.
+5. For UI changes: if the `agent-browser` skill is available, use it for a quick smoke test; otherwise verify in a browser/dev server. For repeatable browser regression tests, use Playwright (`pnpm test:e2e`; see `docs/e2e-testing.md`). Authenticated E2E tests require a dedicated non-production Neon database/Auth environment configured through `.env.e2e.local`; never run recipe mutations against the credentials copied from `.env.local` unless they are explicitly isolated for testing.
 
 ---
 
@@ -150,13 +166,15 @@ When refactoring recipe code:
 ## Auth Notes (Neon Auth)
 
 - Authentication uses Neon Auth (Better Auth) — NOT Supabase Auth.
-- Google OAuth is configured through the Neon Console; the OAuth callback goes through Neon's auth endpoint.
+- Login page supports email/password sign-up/sign-in and Google OAuth. Google is optional; it is configured through the Neon Console (Providers → Google) using a Google Cloud OAuth client.
+- Google OAuth redirect URI must be `{NEON_AUTH_BASE_URL}/callback/google` (Neon Auth's endpoint, not the app URL). For deployed apps, the deployment origin must be added as a trusted domain in Neon Auth (`Invalid origin` errors otherwise); localhost is pre-approved.
+- Auth env vars: `NEON_AUTH_BASE_URL` (Auth URL from Neon Console) and `NEON_AUTH_COOKIE_SECRET` (32+ random chars). `src/lib/auth/server.ts` creates the server auth client at module load.
 - Auth client: `src/lib/auth/client.ts` (browser), `src/lib/auth/server.ts` (server).
 - Auth context: `src/lib/auth-context.tsx` provides `useAuth()` hook with `user`, `profile`, `signIn*`, `signOut`, `updateProfile`.
-- Profile auto-provisioning: `GET /api/user/profile` creates a `user_profiles` row on first access if none exists.
+- Profile auto-provisioning: `GET /api/user/profile` creates a `user_profiles` row on first access if none exists. Admin role is assigned manually via `user_profiles.role` (default `user`).
 - `AuthUser` type (`src/lib/auth-server.ts`): `{ id, email?, name?, image? }` — name/image come from Neon Auth session.
 - Avoid exposing secrets in browser context.
-- When modifying auth flows: ensure middleware assumptions hold.
+- When modifying auth flows: ensure `src/proxy.ts` routing assumptions and the `/api/auth/[...path]` handler remain intact.
 
 ---
 
@@ -224,6 +242,7 @@ This project uses **Conventional Commits** for readable history and GitHub-gener
 - Reference ToDo item IDs if closing roadmap tasks.
 - Select release versions explicitly with `pnpm version patch|minor|major --no-git-tag-version`.
 - Do not create or push release tags from `preview`; the release workflow tags the merged `main` commit.
+- **Fork note:** personal forks do not need the upstream release/version-bump ceremony; deploy/release workflows are guarded to the upstream repository. Use Vercel's Git integration or configure the fork's own secrets if the user wants automated deploys. Do not spend time bumping release versions unless the user asks.
 
 ### How releases work
 
