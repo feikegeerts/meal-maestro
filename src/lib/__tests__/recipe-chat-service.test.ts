@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Mock @/db — must be self-contained (jest.mock is hoisted before const)
+// Mock @/db — must be self-contained (vi.mock is hoisted before const)
 // ---------------------------------------------------------------------------
 vi.mock("@/db", () => {
   // Each query chain stores its own resolved value
@@ -99,11 +99,9 @@ vi.mock("../usage-tracking-service", () => ({
 }));
 
 vi.mock("@/lib/email/services/email-delivery-service", () => ({
-  EmailDeliveryService: vi.fn(
-    class MockEmailDeliveryService {
-      sendEmail = vi.fn();
-    }
-  ),
+  EmailDeliveryService: class MockEmailDeliveryService {
+    sendEmail = vi.fn();
+  },
 }));
 
 vi.mock("../usage-limit-service", async () => {
