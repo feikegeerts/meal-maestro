@@ -136,11 +136,9 @@ vi.mock("@/db", () => {
 vi.mock("@/lib/email/services/email-delivery-service", () => {
   const mock = vi.fn().mockResolvedValue(undefined);
   return {
-    EmailDeliveryService: vi.fn(
-      class MockEmailDeliveryService {
-        sendEmail = mock;
-      }
-    ),
+    EmailDeliveryService: class MockEmailDeliveryService {
+      sendEmail = mock;
+    },
     __sendEmailMock: mock,
   };
 });

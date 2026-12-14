@@ -4,11 +4,9 @@ vi.mock('@/db', () => ({
 }));
 
 vi.mock('@/lib/email/services/email-delivery-service', () => ({
-  EmailDeliveryService: vi.fn(
-    class MockEmailDeliveryService {
-      sendEmail = vi.fn(() => Promise.resolve({ success: true }));
-    }
-  ),
+  EmailDeliveryService: class MockEmailDeliveryService {
+    sendEmail = vi.fn(() => Promise.resolve({ success: true }));
+  },
 }));
 
 import { ChatResponseFormatter } from '../chat-response-formatter';
