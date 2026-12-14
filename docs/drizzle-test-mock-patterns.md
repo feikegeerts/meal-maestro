@@ -22,12 +22,12 @@ Any test file that imports code which transitively imports `@/db` will crash unl
 For code that only does basic `db.select().from().where().limit()`:
 
 ```ts
-jest.mock("@/db", () => ({
+vi.mock("@/db", () => ({
   db: {
-    select: jest.fn().mockReturnValue({
-      from: jest.fn().mockReturnValue({
-        where: jest.fn().mockReturnValue({
-          limit: jest.fn().mockResolvedValue([{ languagePreference: "en" }]),
+    select: vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([{ languagePreference: "en" }]),
         }),
       }),
     }),
@@ -42,15 +42,15 @@ jest.mock("@/db", () => ({
 Expose internal mock chains via a `__`-prefixed key for per-test configuration:
 
 ```ts
-jest.mock("@/db", () => {
+vi.mock("@/db", () => {
   const selectChain = {
-    from: jest.fn().mockReturnThis(),
-    where: jest.fn().mockReturnThis(),
-    limit: jest.fn().mockResolvedValue([{ languagePreference: "en" }]),
+    from: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockResolvedValue([{ languagePreference: "en" }]),
   };
   return {
     db: {
-      select: jest.fn(() => selectChain),
+      select: vi.fn(() => selectChain),
       __selectChain: selectChain, // exposed for per-test overrides
     },
   };
@@ -70,28 +70,28 @@ it("should handle Dutch locale", async () => {
 
 ## Pattern 2: Module-Level Mutable State
 
-For tests that need different DB responses per test, declare module-level `let` variables and reference them inside the `jest.mock()` factory. Because `jest.mock()` is hoisted but the factory closure captures references (not values), the mutable variables work correctly.
+For tests that need different DB responses per test, declare module-level `let` variables and reference them inside the `vi.mock()` factory. Because `vi.mock()` is hoisted but the factory closure captures references (not values), the mutable variables work correctly.
 
 ```ts
 let rateLimitCount = 0;
 let rateLimitInserts: Record<string, unknown>[] = [];
 
-jest.mock("@/db", () => {
-  const selectFn = jest.fn().mockImplementation(() => ({
-    from: jest.fn().mockReturnValue({
-      where: jest.fn().mockResolvedValue([{ count: rateLimitCount }]),
+vi.mock("@/db", () => {
+  const selectFn = vi.fn().mockImplementation(() => ({
+    from: vi.fn().mockReturnValue({
+      where: vi.fn().mockResolvedValue([{ count: rateLimitCount }]),
     }),
   }));
 
-  const insertFn = jest.fn().mockImplementation(() => ({
-    values: jest.fn().mockImplementation((val: Record<string, unknown>) => {
+  const insertFn = vi.fn().mockImplementation(() => ({
+    values: vi.fn().mockImplementation((val: Record<string, unknown>) => {
       rateLimitInserts.push(val);
       return Promise.resolve({ rowCount: 1 });
     }),
   }));
 
-  const deleteFn = jest.fn().mockImplementation(() => ({
-    where: jest.fn().mockResolvedValue({ rowCount: 0 }),
+  const deleteFn = vi.fn().mockImplementation(() => ({
+    where: vi.fn().mockResolvedValue({ rowCount: 0 }),
   }));
 
   return { db: { select: selectFn, insert: insertFn, delete: deleteFn } };
@@ -111,23 +111,23 @@ beforeEach(() => {
 When code makes multiple different `db.select()` calls (e.g., profile lookup then custom units), dispatch based on call order or table argument:
 
 ```ts
-jest.mock("@/db", () => {
+vi.mock("@/db", () => {
   const profileChain = {
-    from: jest.fn().mockReturnThis(),
-    where: jest.fn().mockReturnThis(),
-    limit: jest.fn().mockResolvedValue([]),
+    from: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockResolvedValue([]),
   };
   const customUnitsChain = {
-    from: jest.fn().mockReturnThis(),
-    where: jest.fn().mockReturnThis(),
-    orderBy: jest.fn().mockResolvedValue([]),
+    from: vi.fn().mockReturnThis(),
+    where: vi.fn().mockReturnThis(),
+    orderBy: vi.fn().mockResolvedValue([]),
   };
 
   let selectCallCount = 0;
-  const selectFn = jest.fn().mockImplementation(() => {
+  const selectFn = vi.fn().mockImplementation(() => {
     selectCallCount++;
     return {
-      from: jest.fn().mockImplementation(() => {
+      from: vi.fn().mockImplementation(() => {
         return selectCallCount <= 1 ? profileChain : customUnitsChain;
       }),
     };
@@ -152,17 +152,17 @@ jest.mock("@/db", () => {
 For code using `requireAuth()` which delegates to `auth.getSession()`:
 
 ```ts
-// Factory creates the jest.fn() internally (no hoisting issue)
-jest.mock("@/lib/auth/server", () => ({
+// Factory creates the vi.fn() internally (no hoisting issue)
+vi.mock("@/lib/auth/server", () => ({
   auth: {
-    getSession: jest.fn(),
+    getSession: vi.fn(),
   },
 }));
 
 import { auth } from "@/lib/auth/server";
 
 // Grab reference to the mock AFTER import
-const mockGetSession = auth.getSession as jest.Mock;
+const mockGetSession = vi.mocked(auth.getSession);
 
 // In tests:
 mockGetSession.mockResolvedValue({
@@ -173,11 +173,11 @@ mockGetSession.mockResolvedValue({
 For tests that don't need to control the session directly, mock `requireAuth` instead:
 
 ```ts
-jest.mock("@/lib/auth-server", () => ({
-  requireAuth: jest.fn(),
+vi.mock("@/lib/auth-server", () => ({
+  requireAuth: vi.fn(),
 }));
 
-const mockRequireAuth = requireAuth as jest.Mock;
+const mockRequireAuth = vi.mocked(requireAuth);
 
 // Authenticated:
 mockRequireAuth.mockResolvedValue({ user: { id: "user-1", email: "test@example.com" } });
@@ -190,29 +190,38 @@ mockRequireAuth.mockResolvedValue(
 
 ---
 
-## Jest Mock Hoisting Gotcha
+## Vitest Mock Hoisting Gotcha
 
-`jest.mock()` factories are hoisted to the top of the file, BEFORE any `const`/`let`/`import` statements. This means you **cannot** reference variables declared with `const` inside a `jest.mock()` factory:
+`vi.mock()` factories are hoisted to the top of the file, BEFORE any `const`/`let`/`import` statements. This means you **cannot** reference variables declared with `const` inside a `vi.mock()` factory:
 
 ```ts
 // BROKEN — ReferenceError: Cannot access 'mockFn' before initialization
-const mockFn = jest.fn();
-jest.mock("@/some-module", () => ({ fn: mockFn }));
+const mockFn = vi.fn();
+vi.mock("@/some-module", () => ({ fn: mockFn }));
 ```
 
 **Solutions:**
 
-1. **Factory-internal mock + post-import reference** (preferred):
+1. **`vi.hoisted()`** (preferred when you need shared mock references):
    ```ts
-   jest.mock("@/some-module", () => ({ fn: jest.fn() }));
-   import { fn } from "@/some-module";
-   const mockFn = fn as jest.Mock;
+   const mocks = vi.hoisted(() => ({
+     fn: vi.fn(),
+   }));
+   vi.mock("@/some-module", () => ({ fn: mocks.fn }));
+   // In tests: mocks.fn.mockResolvedValue(...)
    ```
 
-2. **`__`-prefixed accessor pattern** (when you need the mock before import resolves):
+2. **Factory-internal mock + post-import reference**:
    ```ts
-   jest.mock("@/some-module", () => {
-     const mock = jest.fn();
+   vi.mock("@/some-module", () => ({ fn: vi.fn() }));
+   import { fn } from "@/some-module";
+   const mockFn = vi.mocked(fn);
+   ```
+
+3. **`__`-prefixed accessor pattern** (when you need the mock before import resolves):
+   ```ts
+   vi.mock("@/some-module", () => {
+     const mock = vi.fn();
      return { fn: mock, __mockFn: mock };
    });
    function getMock() {
@@ -220,11 +229,11 @@ jest.mock("@/some-module", () => ({ fn: mockFn }));
    }
    ```
 
-3. **Module-level `let` variables** (for mutable state the factory reads at call time):
+4. **Module-level `let` variables** (for mutable state the factory reads at call time):
    ```ts
    let returnValue = "default";
-   jest.mock("@/some-module", () => ({
-     fn: jest.fn().mockImplementation(() => returnValue),
+   vi.mock("@/some-module", () => ({
+     fn: vi.fn().mockImplementation(() => returnValue),
    }));
    // Works because `let` is hoisted (as undefined) and the factory
    // reads it at call time, not at definition time.
@@ -232,23 +241,9 @@ jest.mock("@/some-module", () => ({ fn: mockFn }));
 
 ---
 
-## ESM Transform Patterns
+## ESM Modules
 
-Some dependencies (Neon Auth chain) are ESM-only. Add them to `transformIgnorePatterns` in both jest configs:
-
-**jest.config.js** (unit tests):
-```js
-transformIgnorePatterns: [
-  "node_modules/(?!.*(next-intl|use-intl|msw|@mswjs/interceptors|until-async|@neondatabase|better-auth|nanostores|jose)/)",
-]
-```
-
-**jest.integration.config.js** (integration tests):
-```js
-transformIgnorePatterns: [
-  "node_modules/(?!.*(next-intl|use-intl|msw|@mswjs/interceptors|until-async|@neondatabase|better-auth|better-call|nanostores|jose|rou3|@noble)/)",
-]
-```
+Some dependencies (such as the Neon Auth chain) are ESM-only. The repo runs tests with **Vitest** (`vitest.config.ts` for unit tests and `vitest.integration.config.ts` for integration tests), which transforms ESM natively via Vite — no `transformIgnorePatterns` entry is needed. Always use `vi.mock`/`vi.fn`/`vi.hoisted` rather than Jest APIs.
 
 ---
 
