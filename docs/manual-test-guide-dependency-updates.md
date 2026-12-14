@@ -4,7 +4,7 @@ This is a checklist for a human tester, not a test report. No manual checks are 
 
 ## Setup and access
 
-- Use Node.js 24 or newer and pnpm 12.6.0 (`package.json` pins the package manager).
+- Use Node.js 24.x and pnpm 12.6.0 (`package.json` pins the package manager).
 - Install dependencies and run the app from the repository. For normal UI checks, use `pnpm dev`; the default local URL is `http://localhost:3000`.
 - Use an existing test account and seeded recipes. If authentication or AI checks require environment configuration, obtain it through the team's secure local setup (for example, the existing `.env.local`); do not copy credentials into this guide, chat, or source control. Use `TEST_USER_EMAIL` / `TEST_USER_PASSWORD` only from the secure local environment. Use a separate disposable account for destructive recipe actions.
 - For access from another tailnet device, use only the Tailscale Serve URL/route that the operator has already configured to reach port 3000. Do not change Serve/Funnel routes or assume a public/live URL; if no route exists, use localhost or ask the operator.
