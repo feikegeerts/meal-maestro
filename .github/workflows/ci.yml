@@ -54,7 +54,7 @@ jobs:
   deploy-preview:
     name: Deploy Preview
     needs: ci
-    if: github.event_name == 'pull_request'
+    if: github.repository == 'feikegeerts/meal-maestro' && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -84,7 +84,7 @@ jobs:
   deploy-preview-env:
     name: Deploy Preview Env
     needs: ci
-    if: github.ref == 'refs/heads/preview' && github.event_name == 'push'
+    if: github.repository == 'feikegeerts/meal-maestro' && github.ref == 'refs/heads/preview' && github.event_name == 'push'
     runs-on: ubuntu-latest
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -106,7 +106,7 @@ jobs:
   deploy-production:
     name: Deploy Production
     needs: ci
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.repository == 'feikegeerts/meal-maestro' && github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
