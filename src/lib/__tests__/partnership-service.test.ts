@@ -45,12 +45,12 @@ vi.mock("@/db", () => {
     }),
   }));
 
-  const transactionFn = vi.fn().mockImplementation(async (cb: (tx: unknown) => Promise<void>) => {
-    await cb({
-      insert: insertFn,
-      delete: deleteFn,
-    });
+  // Same behaviour as the real neon-http driver
+  const transactionFn = vi.fn().mockImplementation(async () => {
+    throw new Error("No transactions support in neon-http driver");
   });
+
+  const batchFn = vi.fn().mockImplementation((queries: Promise<unknown>[]) => Promise.all(queries));
 
   return {
     db: {
@@ -59,10 +59,17 @@ vi.mock("@/db", () => {
       update: updateFn,
       delete: deleteFn,
       transaction: transactionFn,
+      batch: batchFn,
       __selectFn: selectFn,
     },
   };
 });
+
+vi.mock("@/lib/image-service", () => ({
+  ImageService: class MockImageService {
+    copyImageForUser = vi.fn().mockResolvedValue("https://images.test/copy.webp");
+  },
+}));
 
 vi.mock("@/lib/email/email-service", () => ({
   EmailService: class MockEmailService {
@@ -239,6 +246,69 @@ describe("sendInvitation", () => {
       code: "MAX_PARTNERSHIPS",
     });
   });
+
+  describe("inviting the same person again", () => {
+    // Row the database would hold for this pair; the unique index makes a plain
+    // second insert fail, so only an upsert can return a row.
+    function mockPair(existing: object[], upserted: object[]) {
+      const responses = [[makeProfile()], existing, [], [makeProfile({ id: "user-a" })]];
+      let call = 0;
+      (db.select as Mock).mockImplementation(() => ({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockImplementation(async () => responses[call++]),
+          }),
+        }),
+      }));
+
+      const onConflictDoUpdate = vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue(upserted),
+      });
+      (db.insert as Mock).mockReturnValue({
+        values: vi.fn().mockReturnValue({
+          returning: vi.fn().mockRejectedValue(
+            new Error('duplicate key value violates unique constraint "unique_user_partnerships_pair"'),
+          ),
+          onConflictDoUpdate,
+        }),
+      });
+      return onConflictDoUpdate;
+    }
+
+    it.each(["cancelled", "declined"])("reopens a %s invitation", async (status) => {
+      const onConflictDoUpdate = mockPair(
+        [makePartnership({ status })],
+        [makePartnership({ status: "pending" })],
+      );
+
+      const result = await sendInvitation("user-a", "b@test.com");
+
+      expect(result).toMatchObject({ status: "pending", is_inviter: true });
+      expect(onConflictDoUpdate.mock.calls[0][0].set).toMatchObject({ status: "pending" });
+    });
+
+    it("throws DUPLICATE_INVITE when a concurrent request already activated the pair", async () => {
+      mockPair([], []);
+
+      await expect(sendInvitation("user-a", "b@test.com")).rejects.toMatchObject({
+        code: "DUPLICATE_INVITE",
+      });
+    });
+
+    it("notices a pending invitation next to an old cancelled one", async () => {
+      mockPair(
+        [
+          makePartnership({ status: "cancelled" }),
+          makePartnership({ id: "p-2", inviterId: "user-b", inviteeId: "user-a", status: "pending" }),
+        ],
+        [],
+      );
+
+      await expect(sendInvitation("user-a", "b@test.com")).rejects.toMatchObject({
+        code: "DUPLICATE_INVITE",
+      });
+    });
+  });
 });
 
 describe("acceptInvitation", () => {
@@ -405,6 +475,57 @@ describe("removePartnership", () => {
 
     await expect(removePartnership("user-a", "p-nonexistent", false)).rejects.toMatchObject({
       code: "NOT_FOUND",
+    });
+  });
+
+  describe("unlinking with a copy of the partner's recipes", () => {
+    function mockPartnerRecipes(partnerRecipes: object[]) {
+      const accepted = [makePartnership({ status: "accepted" })];
+      (db.select as Mock).mockImplementation(() => ({
+        from: vi.fn().mockReturnValue({
+          // Partnership lookups use limit(); the recipe lookup awaits where()
+          where: vi.fn().mockReturnValue(
+            Object.assign(Promise.resolve(partnerRecipes), {
+              limit: vi.fn().mockResolvedValue(accepted),
+            }),
+          ),
+        }),
+      }));
+      const values = vi.fn().mockResolvedValue([]);
+      (db.insert as Mock).mockReturnValue({ values });
+      return values;
+    }
+
+    it("copies the recipes and deletes the partnership in one batch", async () => {
+      const values = mockPartnerRecipes([
+        { id: "r-1", userId: "user-b", title: "Soup", imageUrl: "https://images.test/r-1.webp" },
+        { id: "r-2", userId: "user-b", title: "Stew", imageUrl: null },
+      ]);
+
+      await removePartnership("user-a", "p-1", true);
+
+      expect(values).toHaveBeenCalledExactlyOnceWith([
+        expect.objectContaining({
+          userId: "user-a",
+          title: "Soup",
+          imageUrl: "https://images.test/copy.webp",
+        }),
+        expect.objectContaining({ userId: "user-a", title: "Stew", imageUrl: null }),
+      ]);
+      expect(values.mock.calls[0][0][0]).not.toHaveProperty("id");
+      expect(db.batch).toHaveBeenCalledOnce();
+      expect((db.batch as Mock).mock.calls[0][0]).toHaveLength(2);
+      expect(db.delete).toHaveBeenCalledOnce();
+    });
+
+    it("just deletes the partnership when the partner has no recipes", async () => {
+      const values = mockPartnerRecipes([]);
+
+      await removePartnership("user-a", "p-1", true);
+
+      expect(values).not.toHaveBeenCalled();
+      expect(db.batch).not.toHaveBeenCalled();
+      expect(db.delete).toHaveBeenCalledOnce();
     });
   });
 });

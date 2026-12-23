@@ -130,7 +130,7 @@ export async function sendInvitation(
     throw new PartnershipError("SELF_INVITE", "You cannot invite yourself");
   }
 
-  // Check for existing partnership in either direction
+  // Check for existing partnerships; a pair can have one row per direction
   const existing = await db
     .select({ id: userPartnerships.id, status: userPartnerships.status })
     .from(userPartnerships)
@@ -146,16 +146,13 @@ export async function sendInvitation(
         ),
       ),
     )
-    .limit(1);
+    .limit(2);
 
-  if (existing.length > 0) {
-    const existingStatus = existing[0].status;
-    if (existingStatus === "accepted") {
-      throw new PartnershipError("ALREADY_PARTNERED", "You are already partnered with this user");
-    }
-    if (existingStatus === "pending") {
-      throw new PartnershipError("DUPLICATE_INVITE", "A pending invitation already exists for this pair");
-    }
+  if (existing.some((row) => row.status === "accepted")) {
+    throw new PartnershipError("ALREADY_PARTNERED", "You are already partnered with this user");
+  }
+  if (existing.some((row) => row.status === "pending")) {
+    throw new PartnershipError("DUPLICATE_INVITE", "A pending invitation already exists for this pair");
   }
 
   // Check max 1 accepted partnership per user
@@ -183,6 +180,9 @@ export async function sendInvitation(
     .where(eq(userProfiles.id, inviterId))
     .limit(1);
 
+  // The pair is unique per direction, so a declined or cancelled invitation is
+  // reopened instead of inserted again. setWhere leaves active rows untouched.
+  const now = new Date();
   const [partnership] = await db
     .insert(userPartnerships)
     .values({
@@ -191,7 +191,17 @@ export async function sendInvitation(
       inviteeEmail,
       status: "pending",
     })
+    .onConflictDoUpdate({
+      target: [userPartnerships.inviterId, userPartnerships.inviteeId],
+      set: { inviteeEmail, status: "pending", createdAt: now, updatedAt: now },
+      setWhere: inArray(userPartnerships.status, ["declined", "cancelled"]),
+    })
     .returning();
+
+  if (!partnership) {
+    // A concurrent request created or accepted the invitation in the meantime
+    throw new PartnershipError("DUPLICATE_INVITE", "A pending invitation already exists for this pair");
+  }
 
   // Fire-and-forget email to invitee
   const invitationEmailData: PartnerInvitationReceivedEmailData = {
@@ -494,13 +504,17 @@ async function copyPartnerRecipes(
     }),
   );
 
-  // Transaction: insert copies + delete partnership
-  await db.transaction(async (tx) => {
-    if (newRecipes.length > 0) {
-      await tx.insert(recipes).values(newRecipes);
-    }
-    await tx.delete(userPartnerships).where(eq(userPartnerships.id, partnershipId));
-  });
+  const deletePartnership = db
+    .delete(userPartnerships)
+    .where(eq(userPartnerships.id, partnershipId));
+
+  if (newRecipes.length === 0) {
+    await deletePartnership;
+    return;
+  }
+
+  // neon-http has no db.transaction(); batch() runs both statements atomically
+  await db.batch([db.insert(recipes).values(newRecipes), deletePartnership]);
 }
 
 // ---------------------------------------------------------------------------
