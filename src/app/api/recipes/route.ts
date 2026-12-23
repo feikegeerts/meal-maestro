@@ -12,6 +12,7 @@ import { toRecipeResponse } from "@/lib/recipe-response-mapper";
 import { normalizeUtensils } from "@/lib/recipe-utils";
 import { RecipeValidator } from "@/lib/recipe-validator";
 import { recipeAccessCondition } from "@/lib/partnership-service";
+import { cleanUpRecipeImages } from "@/lib/image-service";
 import {
   parseBody,
   RecipePostBodySchema,
@@ -340,7 +341,13 @@ export async function DELETE(request: NextRequest) {
     const deletedRecipes = await db
       .delete(recipes)
       .where(and(accessCondition, inArray(recipes.id, ids)))
-      .returning({ id: recipes.id });
+      .returning({
+        id: recipes.id,
+        imageUrl: recipes.imageUrl,
+        userId: recipes.userId,
+      });
+
+    await cleanUpRecipeImages(deletedRecipes);
 
     return NextResponse.json({
       success: true,

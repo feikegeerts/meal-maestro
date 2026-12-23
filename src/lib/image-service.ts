@@ -386,3 +386,33 @@ export class ImageService {
     }
   }
 }
+
+/**
+ * Removes the stored images of recipes that were just deleted. Never throws:
+ * the recipes are already gone, so a storage problem must not turn a
+ * successful deletion into an error.
+ */
+export async function cleanUpRecipeImages(
+  deletedRecipes: Array<{ imageUrl: string | null; userId: string }>,
+): Promise<void> {
+  const images = deletedRecipes.flatMap(({ imageUrl, userId }) =>
+    imageUrl ? [{ imageUrl, userId }] : [],
+  );
+  if (images.length === 0) return;
+
+  try {
+    const imageService = new ImageService();
+    const results = await Promise.all(
+      images.map(({ imageUrl, userId }) =>
+        imageService.deleteRecipeImage(imageUrl, userId),
+      ),
+    );
+
+    const failed = results.filter((result) => !result.success).length;
+    if (failed > 0) {
+      console.warn(`Failed to clean up ${failed} of ${images.length} recipe images`);
+    }
+  } catch (error) {
+    console.warn("Failed to clean up recipe images:", error);
+  }
+}
