@@ -85,7 +85,24 @@ test("create, edit, and delete a recipe through the UI", async ({ page }) => {
       .getByRole("button", { name: "Bewerken", exact: true })
       .first()
       .click();
-    await page.getByLabel("Titel", { exact: true }).fill(updatedTitle);
+    const titleInput = page.getByLabel("Titel", { exact: true });
+    await titleInput.fill(updatedTitle);
+
+    // Every way out has to ask first; declining keeps the edit
+    const waysOut = [
+      () => page.getByRole("button", { name: "Annuleren", exact: true }).click(),
+      () => page.locator('a[href="/nl/recipes"]:visible').first().click(),
+    ];
+    for (const leave of waysOut) {
+      const dialogPromise = page.waitForEvent("dialog");
+      const leaving = leave();
+      const dialog = await dialogPromise;
+      expect(dialog.message()).toContain("nog niet zijn opgeslagen");
+      await dialog.dismiss();
+      await leaving;
+      await expect(titleInput).toHaveValue(updatedTitle);
+    }
+
     await page
       .getByRole("button", { name: "Wijzigingen Opslaan", exact: true })
       .click();

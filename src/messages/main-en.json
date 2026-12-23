@@ -281,6 +281,8 @@
     "save": "Save",
     "cancel": "Cancel",
     "saving": "Saving...",
+    "saveFailed": "Saving failed. Your changes are still in the form.",
+    "unsavedChangesConfirm": "You have unsaved changes. Do you want to leave this page?",
     "requiredField": "This field is required",
     "invalidAmount": "Amount must be a positive number or empty for 'to taste'",
     "invalidServings": "Servings must be between 1 and 100",

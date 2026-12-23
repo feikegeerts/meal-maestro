@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { RecipeEditForm } from "@/components/recipe-edit-form";
 import {
@@ -8,9 +8,8 @@ import {
   type RecipeInput,
 } from "@/types/recipe";
 
-vi.mock("@/components/recipe-edit/hooks/use-auto-save", () => ({
-  useAutoSave: vi.fn(),
-}));
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 vi.mock("@/components/recipe-edit/components/basic-information-section", () => ({
   BasicInformationSection: ({
@@ -125,5 +124,44 @@ describe("RecipeEditForm", () => {
     fireEvent.click(toggle);
     expect(screen.queryByText("IngredientsSection")).not.toBeInTheDocument();
     expect(screen.getByText("SectionsSection")).toBeInTheDocument();
+  });
+
+  it("reports unsaved changes and notices when they are undone", () => {
+    const onDirtyChange = vi.fn();
+    render(
+      <RecipeEditForm
+        recipe={baseRecipe}
+        onSave={vi.fn()}
+        onDirtyChange={onDirtyChange}
+        standalone
+      />
+    );
+    const title = screen.getByTestId("title-input");
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    fireEvent.change(title, { target: { value: "Changed" } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.change(title, { target: { value: baseRecipe.title } });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("keeps the input and shows a message when saving fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(
+      <RecipeEditForm
+        recipe={baseRecipe}
+        onSave={vi.fn().mockRejectedValue(new Error("offline"))}
+        standalone
+      />
+    );
+
+    fireEvent.change(screen.getByTestId("title-input"), {
+      target: { value: "Changed" },
+    });
+    fireEvent.click(screen.getByText("saveChanges"));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("saveFailed"));
+    expect(screen.getByTestId("title-input")).toHaveValue("Changed");
   });
 });
