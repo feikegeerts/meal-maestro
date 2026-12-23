@@ -810,6 +810,16 @@ describe("RecipeChatService", () => {
     );
   });
 
+  it("detectLocale follows the app language over the browser language", () => {
+    const requestWith = (acceptLanguage: string) =>
+      new Request("https://example.com/api", {
+        headers: { "accept-language": acceptLanguage },
+      });
+
+    expect(RecipeChatService.detectLocale(requestWith("nl-NL,nl;q=0.9"), "en")).toBe("en");
+    expect(RecipeChatService.detectLocale(requestWith("en-US,en;q=0.9"), "nl")).toBe("nl");
+  });
+
   it("detectLocale chooses nl when indicated", () => {
     const request = new Request("https://example.com/nl/dashboard", {
       headers: {
