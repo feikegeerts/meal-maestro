@@ -1,17 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/auth-server';
 import { EmailService } from '../../../../lib/email/email-service';
 
 // Only allow email testing in development and preview environments
 const isTestingAllowed = process.env.NODE_ENV !== 'production' || process.env.VERCEL_ENV === 'preview';
 
-export async function POST(request: NextRequest) {
-  // Security check - only allow in non-production environments
+/** Returns an error response when the caller may not use this endpoint. */
+async function denyAccess(): Promise<Response | null> {
   if (!isTestingAllowed) {
     return NextResponse.json(
       { error: 'Email testing is not allowed in production' },
       { status: 403 }
     );
   }
+
+  // Preview deployments are reachable from the internet and send real email
+  if (process.env.NODE_ENV === 'production') {
+    const authResult = await requireAdmin();
+    if (authResult instanceof Response) return authResult;
+  }
+
+  return null;
+}
+
+export async function POST(request: NextRequest) {
+  const denied = await denyAccess();
+  if (denied) return denied;
 
   try {
     const body = await request.json();
@@ -108,13 +122,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET() {
-  // Security check - only allow in non-production environments
-  if (!isTestingAllowed) {
-    return NextResponse.json(
-      { error: 'Email testing is not allowed in production' },
-      { status: 403 }
-    );
-  }
+  const denied = await denyAccess();
+  if (denied) return denied;
 
   try {
     const emailService = new EmailService();

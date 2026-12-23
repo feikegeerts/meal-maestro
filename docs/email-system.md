@@ -81,7 +81,7 @@ DATABASE_URL=<Neon database connection string>
 
 ### API Testing (Development/Preview Only)
 
-The test endpoint at `/api/email/test` is available in non-production environments:
+The test endpoint at `/api/email/test` is available in non-production environments. Local development needs no login; preview deployments require a signed-in admin:
 
 ```bash
 # Health check
