@@ -282,6 +282,8 @@
     "save": "Opslaan",
     "cancel": "Annuleren",
     "saving": "Opslaan...",
+    "saveFailed": "Opslaan is niet gelukt. Je wijzigingen staan nog in het formulier.",
+    "unsavedChangesConfirm": "Je hebt wijzigingen die nog niet zijn opgeslagen. Wil je de pagina verlaten?",
     "requiredField": "Dit veld is verplicht",
     "invalidAmount": "Hoeveelheid moet een positief getal zijn of leeg voor 'naar smaak'",
     "invalidServings": "Porties moeten tussen 1 en 100 zijn",

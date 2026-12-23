@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useMemo, useCallback } from "react";
+import { useState, useRef, useMemo, useCallback, useEffect } from "react";
 import {
   Recipe,
   RecipeInput,
@@ -15,9 +15,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SheetClose } from "@/components/ui/sheet";
 import { useTranslations } from "next-intl";
 import { AlertCircle } from "lucide-react";
+import { toast } from "sonner";
 
 import type { ConversationStore } from "@/lib/conversation-store";
-import { useAutoSave } from "./recipe-edit/hooks/use-auto-save";
 import { FormTransformerService } from "./recipe-edit/services/form-transformer";
 import { BasicInformationSection } from "./recipe-edit/components/basic-information-section";
 import { IngredientsSection } from "./recipe-edit/components/ingredients-section";
@@ -36,6 +36,7 @@ interface RecipeEditFormProps {
   includeChat?: boolean;
   standalone?: boolean;
   onCancel?: () => void;
+  onDirtyChange?: (isDirty: boolean) => void;
   layoutMode?: "single-column" | "two-column";
   conversationId?: string;
   conversationStore?: ConversationStore;
@@ -44,13 +45,9 @@ interface RecipeEditFormProps {
   enableChatReset?: boolean;
 }
 
-// Export auto-save function for external use (backward compatibility)
-export const triggerAutoSave = async (): Promise<boolean> => {
-  console.warn(
-    "triggerAutoSave is deprecated. Auto-save is now handled by useAutoSave hook."
-  );
-  return true;
-};
+// Nutrition is left out because the API stores it as soon as it is estimated
+const serializeForComparison = (formData: RecipeInput): string =>
+  JSON.stringify({ ...formData, nutrition: undefined });
 
 export function RecipeEditForm({
   recipe,
@@ -59,6 +56,7 @@ export function RecipeEditForm({
   includeChat = false,
   standalone = false,
   onCancel,
+  onDirtyChange,
   layoutMode = "single-column",
   conversationId,
   conversationStore,
@@ -111,12 +109,15 @@ export function RecipeEditForm({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [nutritionStale, setNutritionStale] = useState(false);
 
-  // Auto-save hook replaces global state pattern
-  useAutoSave({
-    formData,
-    originalRecipe: recipe,
-    onSave,
-  });
+  const [initialForm] = useState(() => serializeForComparison(formData));
+  const isDirty = useMemo(
+    () => serializeForComparison(formData) !== initialForm,
+    [formData, initialForm]
+  );
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const memoizedFormState = useMemo(() => formData, [formData]);
 
@@ -160,8 +161,9 @@ export function RecipeEditForm({
       }
     } catch (error) {
       console.error("Save failed:", error);
+      toast.error(t("saveFailed"));
     }
-  }, [formData, onSave, standalone]);
+  }, [formData, onSave, standalone, t]);
 
   const handleIngredientsChange = useCallback(
     (ingredients: RecipeIngredient[]) => {

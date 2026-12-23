@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Recipe, RecipeInput } from "@/types/recipe";
 import { RecipeEditForm } from "@/components/recipe-edit-form";
+import { useUnsavedChangesGuard } from "@/components/recipe-edit/hooks/use-unsaved-changes-guard";
 import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { recipeService } from "@/lib/recipe-service";
@@ -26,6 +27,7 @@ export default function EditRecipePage() {
   const [error, setError] = useState<string | null>(null);
   const [saveLoading, setSaveLoading] = useState(false);
   const t = useTranslations("recipes");
+  const { setDirty, confirmDiscard } = useUnsavedChangesGuard();
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -86,16 +88,13 @@ export default function EditRecipePage() {
 
     setSaveLoading(true);
     try {
+      // The form reports failures itself, so the user's input stays on screen
       const updatedRecipe = await updateRecipe(recipeData);
       setRecipe(updatedRecipe);
+      setDirty(false);
 
       // Navigate back to recipe detail page using replace to avoid history issues
       router.replace(`/recipes/${recipe.id}`);
-    } catch (error) {
-      console.error("Error updating recipe:", error);
-      setError(
-        error instanceof Error ? error.message : t("failedToLoad")
-      );
     } finally {
       setSaveLoading(false);
     }
@@ -126,6 +125,8 @@ export default function EditRecipePage() {
   };
 
   const handleCancel = () => {
+    if (!confirmDiscard()) return;
+
     // Use router.back() to go back in history instead of pushing new route
     // This prevents creating duplicate entries in browser history
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -186,6 +187,7 @@ export default function EditRecipePage() {
         includeChat={false}
         standalone={true}
         onCancel={handleCancel}
+        onDirtyChange={setDirty}
       />
     </PageWrapper>
   );

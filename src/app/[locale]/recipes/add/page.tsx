@@ -10,6 +10,7 @@ import { PageWrapper } from "@/components/ui/page-wrapper";
 import { PageHeader } from "@/components/ui/page-header";
 import { Recipe, RecipeInput, RecipeCategory, RecipeSeason } from "@/types/recipe";
 import { RecipeEditForm } from "@/components/recipe-edit-form";
+import { useUnsavedChangesGuard } from "@/components/recipe-edit/hooks/use-unsaved-changes-guard";
 import { recipeService } from "@/lib/recipe-service";
 import { useTranslations, useLocale } from 'next-intl';
 import { createConversationStore, SHARED_BUILDER_CONVERSATION_ID } from "@/lib/conversation-store";
@@ -51,6 +52,7 @@ export default function AddRecipePage() {
     [user?.id, locale]
   );
   const conversationId = SHARED_BUILDER_CONVERSATION_ID;
+  const { setDirty, confirmDiscard } = useUnsavedChangesGuard();
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -83,6 +85,7 @@ export default function AddRecipePage() {
 
       const { recipe: newRecipe } = await recipeService.createRecipe(createData);
       queryClient.invalidateQueries({ queryKey: recipeKeys.all });
+      setDirty(false);
 
       // Navigate to the newly created recipe's detail page
       router.push(`/recipes/${newRecipe.id}`);
@@ -95,6 +98,7 @@ export default function AddRecipePage() {
   };
 
   const handleCancel = () => {
+    if (!confirmDiscard()) return;
     router.push("/recipes");
   };
 
@@ -124,6 +128,7 @@ export default function AddRecipePage() {
         includeChat={true}
         standalone={true}
         onCancel={handleCancel}
+        onDirtyChange={setDirty}
         layoutMode="two-column"
         conversationId={conversationId}
         conversationStore={conversationStore}
