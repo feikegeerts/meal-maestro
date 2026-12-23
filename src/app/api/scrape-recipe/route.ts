@@ -3,10 +3,10 @@ import { requireAuth } from "@/lib/auth-server";
 import { RecipeScraper } from "@/lib/recipe-scraper";
 import { UrlDetector } from "@/lib/url-detector";
 import { usageTrackingService } from "@/lib/usage-tracking-service";
-import { db } from "@/db";
-import { rateLimitUser } from "@/db/schema";
-import { and, eq, gte, lt, count } from "drizzle-orm";
 import { parseBody, ScrapeRecipeBodySchema } from "@/lib/request-schemas";
+import { checkUserRateLimit } from "@/lib/user-rate-limit";
+
+const SCRAPE_RATE_LIMIT = { maxRequests: 10, windowMs: 60 * 1000 };
 
 interface ScrapeResponse {
   success: boolean;
@@ -39,7 +39,11 @@ export async function POST(request: NextRequest) {
 
   try {
     // Check rate limiting using user's authenticated session (more secure)
-    const rateLimitCheck = await checkRateLimit(user.id);
+    const rateLimitCheck = await checkUserRateLimit(
+      user.id,
+      "/api/scrape-recipe",
+      SCRAPE_RATE_LIMIT,
+    );
     if (!rateLimitCheck.allowed) {
       return NextResponse.json(
         {
@@ -185,69 +189,4 @@ export async function GET() {
     { error: "Method not allowed. Use POST to scrape a recipe." },
     { status: 405 },
   );
-}
-
-// Secure rate limiting using Drizzle
-async function checkRateLimit(userId: string): Promise<{
-  allowed: boolean;
-  retryAfter: number;
-  resetTime: number;
-}> {
-  const now = Date.now();
-  const windowMs = 60 * 1000; // 1 minute window
-  const maxRequests = 10;
-  const windowStart = now - windowMs;
-
-  try {
-    // Clean up old entries (older than 1 hour to keep table clean)
-    const oneHourAgo = now - 60 * 60 * 1000;
-    await db
-      .delete(rateLimitUser)
-      .where(lt(rateLimitUser.timestamp, BigInt(oneHourAgo)));
-
-    // Get current requests in window
-    const [result] = await db
-      .select({ count: count() })
-      .from(rateLimitUser)
-      .where(
-        and(
-          eq(rateLimitUser.userId, userId),
-          eq(rateLimitUser.endpoint, "/api/scrape-recipe"),
-          gte(rateLimitUser.timestamp, BigInt(windowStart)),
-        ),
-      );
-
-    const currentCount = result?.count ?? 0;
-
-    if (currentCount >= maxRequests) {
-      // Rate limit exceeded
-      const resetTime = windowStart + windowMs;
-      return {
-        allowed: false,
-        retryAfter: Math.ceil((resetTime - now) / 1000),
-        resetTime,
-      };
-    }
-
-    // Record this attempt
-    await db.insert(rateLimitUser).values({
-      userId,
-      endpoint: "/api/scrape-recipe",
-      timestamp: BigInt(now),
-    });
-
-    return {
-      allowed: true,
-      retryAfter: 0,
-      resetTime: now + windowMs,
-    };
-  } catch (error) {
-    // If anything fails, allow the request (fail open)
-    console.warn("Rate limit check failed, allowing request:", error);
-    return {
-      allowed: true,
-      retryAfter: 0,
-      resetTime: now + windowMs,
-    };
-  }
 }

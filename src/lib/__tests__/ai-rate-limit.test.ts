@@ -1,13 +1,14 @@
 // Module-level mutable state — Pattern 2 from drizzle-test-mock-patterns.md
 // vi.mock is hoisted; factory closures read these at call time (not definition time)
 let mockSelectCount = 0;
+let mockOldest: bigint | null = null;
 let mockInserts: Record<string, unknown>[] = [];
 let mockShouldThrow = false;
 
 vi.mock("@/db", () => {
   const selectFn = vi.fn().mockImplementation(() => ({
     from: vi.fn().mockReturnValue({
-      where: vi.fn().mockResolvedValue([{ count: mockSelectCount }]),
+      where: vi.fn().mockResolvedValue([{ count: mockSelectCount, oldest: mockOldest }]),
     }),
   }));
 
@@ -33,6 +34,7 @@ import { checkAIRateLimit, AI_RATE_LIMITS } from "../ai-rate-limit";
 
 beforeEach(() => {
   mockSelectCount = 0;
+  mockOldest = null;
   mockInserts = [];
   mockShouldThrow = false;
   vi.clearAllMocks();
@@ -68,9 +70,24 @@ describe("checkAIRateLimit", () => {
       const result = await checkAIRateLimit("user-1", "chat");
 
       expect(result.allowed).toBe(false);
-      expect(result.retryAfter).toBeGreaterThanOrEqual(0);
-      expect(result.resetTime).toBeGreaterThan(0);
+      expect(result.retryAfter).toBeGreaterThan(0);
+      expect(result.resetTime).toBeGreaterThan(Date.now());
       expect(mockInserts).toHaveLength(0);
+    });
+
+    it("reports when the oldest request leaves the window", async () => {
+      vi.useFakeTimers({ now: 1_000_000_000 });
+      try {
+        mockSelectCount = AI_RATE_LIMITS.chat.maxRequests;
+        mockOldest = BigInt(Date.now() - 18_500);
+
+        const result = await checkAIRateLimit("user-1", "chat");
+
+        expect(result.retryAfter).toBe(42);
+        expect(result.resetTime).toBe(Date.now() + 41_500);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

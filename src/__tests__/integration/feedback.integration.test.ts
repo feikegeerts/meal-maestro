@@ -284,7 +284,7 @@ describe("POST /api/feedback (integration)", () => {
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ success: true });
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      "Feedback rate limit check failed, allowing request:",
+      "Rate limit check failed for /api/feedback, allowing request:",
       expect.any(Error),
     );
   });

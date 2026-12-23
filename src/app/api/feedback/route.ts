@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-server";
 import { db } from "@/db";
-import { feedback, rateLimitUser } from "@/db/schema";
-import { and, eq, gte, lt, count } from "drizzle-orm";
+import { feedback } from "@/db/schema";
 import { getAppVersion } from "@/lib/version";
 import { parseBody, FeedbackBodySchema } from "@/lib/request-schemas";
+import { checkUserRateLimit } from "@/lib/user-rate-limit";
+
+const FEEDBACK_RATE_LIMIT = { maxRequests: 5, windowMs: 60 * 60 * 1000 };
 
 interface FeedbackResponse {
   success: boolean;
@@ -22,7 +24,11 @@ export async function POST(request: NextRequest) {
 
   try {
     // Check rate limiting (5 submissions per hour)
-    const rateLimitCheck = await checkRateLimit(user.id);
+    const rateLimitCheck = await checkUserRateLimit(
+      user.id,
+      "/api/feedback",
+      FEEDBACK_RATE_LIMIT,
+    );
     if (!rateLimitCheck.allowed) {
       return NextResponse.json(
         {
@@ -89,72 +95,4 @@ export async function GET() {
     { error: "Method not allowed. Use POST to submit feedback." },
     { status: 405 },
   );
-}
-
-// Rate limiting for feedback submissions (5 per hour)
-async function checkRateLimit(userId: string): Promise<{
-  allowed: boolean;
-  retryAfter: number;
-  resetTime: number;
-}> {
-  const now = Date.now();
-  const windowMs = 60 * 60 * 1000; // 1 hour window
-  const maxRequests = 5; // 5 feedback submissions per hour
-  const windowStart = now - windowMs;
-
-  try {
-    // Clean up old entries (older than 24 hours)
-    const oneDayAgo = now - 24 * 60 * 60 * 1000;
-    await db
-      .delete(rateLimitUser)
-      .where(lt(rateLimitUser.timestamp, BigInt(oneDayAgo)));
-
-    // Get current requests in window
-    const [result] = await db
-      .select({ count: count() })
-      .from(rateLimitUser)
-      .where(
-        and(
-          eq(rateLimitUser.userId, userId),
-          eq(rateLimitUser.endpoint, "/api/feedback"),
-          gte(rateLimitUser.timestamp, BigInt(windowStart)),
-        ),
-      );
-
-    const currentCount = result?.count ?? 0;
-
-    if (currentCount >= maxRequests) {
-      // Rate limit exceeded
-      const resetTime = windowStart + windowMs;
-      return {
-        allowed: false,
-        retryAfter: Math.ceil((resetTime - now) / 1000),
-        resetTime,
-      };
-    }
-
-    // Record this attempt
-    await db.insert(rateLimitUser).values({
-      userId,
-      endpoint: "/api/feedback",
-      timestamp: BigInt(now),
-    });
-
-    return {
-      allowed: true,
-      retryAfter: 0,
-      resetTime: now + windowMs,
-    };
-  } catch (error) {
-    // If anything fails, allow the request (fail open)
-    console.warn(
-      "Feedback rate limit check failed, allowing request:",
-      error,
-    );
-    return {
-      allowed: true,
-      retryAfter: 0,
-      resetTime: now + windowMs,
-    };
-  }
 }
