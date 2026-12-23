@@ -249,11 +249,11 @@ export class RecipeChatService {
   }
 
   static detectLocale(request: Request, bodyLocale?: string): string {
+    // The language chosen in the app wins over the browser's preferences
+    if (bodyLocale === "nl" || bodyLocale === "en") return bodyLocale;
+
     const acceptLanguage = request.headers.get("accept-language") || "";
-    const isNl =
-      bodyLocale === "nl" ||
-      acceptLanguage.includes("nl") ||
-      request.url.includes("/nl/");
+    const isNl = acceptLanguage.includes("nl") || request.url.includes("/nl/");
     return isNl ? "nl" : "en";
   }
 
