@@ -31,6 +31,8 @@ const FORM_INTERACTION_GUIDELINES = `FORM INTERACTION GUIDELINES:
 - When you see an image with recipe content, directly analyze it and use update_recipe_form to populate the form - do NOT use extract_recipe_from_image
 - BE PROACTIVE: Create complete recipes with ALL required fields (title, ingredients, description, category, servings) in ONE comprehensive call
 - BE PROACTIVE: When users ask for unit conversions on existing recipe ingredients, convert AND update the form immediately
+- When changing a recipe that is already in the form, start from the current form state: change only what the user asked for, keep all other steps, and return the complete updated instructions
+- Include prep_time and total_time in minutes: use the times from the source when stated, otherwise give a realistic estimate
 - Use culinary knowledge to fill missing details - don't ask questions first
 - Include realistic serving sizes (2-8), proper ingredient units, detailed step-by-step instructions
 - You populate forms only - users click "Save" to actually save recipes`;

@@ -21,6 +21,7 @@ import {
   COOKING_UNITS,
 } from "@/lib/recipe-utils";
 import { RecipeScraper } from "@/lib/recipe-scraper";
+import { parseDurationToMinutes } from "@/lib/scraper/parsing";
 import { UrlDetector } from "@/lib/url-detector";
 
 // Unit preference mappings (constrained to database-supported units)
@@ -215,6 +216,17 @@ export function createRecipeFormFunction(
             minimum: 1,
             maximum: 100,
           },
+          prep_time: {
+            type: "integer",
+            description: "Active preparation time in minutes",
+            minimum: 1,
+          },
+          total_time: {
+            type: "integer",
+            description:
+              "Total time in minutes from start to finish, including preparation, cooking and waiting",
+            minimum: 1,
+          },
           description: {
             type: "string",
             description:
@@ -349,6 +361,12 @@ export const extractRecipeFromImageFunction: OpenAI.Chat.Completions.ChatComplet
       },
     },
   };
+
+function toWholeMinutes(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  const minutes = Math.round(value);
+  return minutes > 0 ? minutes : undefined;
+}
 
 // Simple function handler for form updates only
 export async function updateRecipeForm(
@@ -615,11 +633,17 @@ export async function updateRecipeForm(
       );
     }
 
+    const prepTime = toWholeMinutes(args.prep_time);
+    const totalTime = toWholeMinutes(args.total_time);
+
     const formUpdate = {
       title,
       ingredients: processedIngredients,
       sections: processedSections.length ? processedSections : undefined,
       servings,
+      prep_time: prepTime,
+      // Total includes preparation, so it can never be shorter
+      total_time: totalTime && Math.max(totalTime, prepTime ?? 0),
       description: normalizedDescription,
       category,
       cuisine: validCuisine,
@@ -872,10 +896,18 @@ export async function extractRecipeFromUrl(
       console.log("⚠️ [Recipe Functions] No ingredients found in scraped data");
     }
 
+    const prepTime = parseDurationToMinutes(scrapedData.prepTime);
+    const cookTime = parseDurationToMinutes(scrapedData.cookTime);
+    const totalTime =
+      parseDurationToMinutes(scrapedData.totalTime) ??
+      (cookTime && cookTime + (prepTime ?? 0));
+
     const formUpdate = {
       title: scrapedData.title,
       description: scrapedData.description,
       servings: scrapedData.servings || 4,
+      prep_time: prepTime,
+      total_time: totalTime,
       category: scrapedData.category,
       cuisine: scrapedData.cuisine,
       ingredients: processedIngredients,

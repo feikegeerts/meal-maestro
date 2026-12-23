@@ -5,7 +5,7 @@ import {
   createRecipeFormFunction,
   extractRecipeFromUrlFunction,
 } from "./recipe-functions";
-import { createChatCompletion } from "./openai-service";
+import { createChatCompletion, type OpenAIUsageData } from "./openai-service";
 import { getAIProcessingPrompt, getRecipeRecoveryPrompt } from "./chat-prompts";
 import { FormUpdate } from "./conversation-builder";
 
@@ -29,18 +29,21 @@ export class FunctionCallProcessor {
   private customUnits?: string[];
   private messages: Record<string, unknown>;
   private usageGuard?: () => Promise<void>;
+  private trackUsage?: (usage: OpenAIUsageData) => Promise<unknown>;
 
   constructor(
     locale: string,
     unitPreference?: string,
     customUnits?: string[],
-    usageGuard?: () => Promise<void>
+    usageGuard?: () => Promise<void>,
+    trackUsage?: (usage: OpenAIUsageData) => Promise<unknown>
   ) {
     this.locale = locale;
     this.unitPreference = unitPreference;
     this.customUnits = customUnits;
     this.messages = this.loadMessages(locale);
     this.usageGuard = usageGuard;
+    this.trackUsage = trackUsage;
   }
 
   private loadMessages(locale: string): Record<string, unknown> {
@@ -249,6 +252,8 @@ export class FunctionCallProcessor {
       ingredients?: string[];
       servings?: number;
       category?: string;
+      prep_time?: number;
+      total_time?: number;
     };
 
     const aiProcessingPrompt = getAIProcessingPrompt(
@@ -268,10 +273,11 @@ export class FunctionCallProcessor {
       await this.usageGuard();
     }
 
-    const { completion } = await createChatCompletion(
+    const { completion, usage } = await createChatCompletion(
       processingMessages,
       this.getAvailableFunctionsForInstance()
     );
+    await this.trackUsage?.(usage);
 
     if (completion.choices[0].message.tool_calls) {
       const processingTool = completion.choices[0].message.tool_calls[0];
@@ -279,9 +285,13 @@ export class FunctionCallProcessor {
         processingTool.type === "function" &&
         processingTool.function.name === "update_recipe_form"
       ) {
-        const processingResult = await updateRecipeForm(
-          JSON.parse(processingTool.function.arguments)
-        );
+        // Times stated by the website win over the model's estimate
+        const { prep_time, total_time } = scrapedData;
+        const hasScrapedTimes = Boolean(prep_time || total_time);
+        const processingResult = await updateRecipeForm({
+          ...JSON.parse(processingTool.function.arguments),
+          ...(hasScrapedTimes && { prep_time, total_time }),
+        });
 
         const responseContent =
           completion.choices[0].message.content ||
@@ -340,10 +350,11 @@ export class FunctionCallProcessor {
           await this.usageGuard();
         }
 
-        const { completion } = await createChatCompletion(
+        const { completion, usage } = await createChatCompletion(
           followUpMessages,
           this.getAvailableFunctionsForInstance()
         );
+        await this.trackUsage?.(usage);
 
         if (completion.choices[0].message.tool_calls) {
           const recipeTool = completion.choices[0].message.tool_calls[0];

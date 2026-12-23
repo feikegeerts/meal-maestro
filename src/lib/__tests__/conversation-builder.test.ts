@@ -68,6 +68,39 @@ describe('ConversationBuilder.buildMessages', () => {
     expect(recipeContextMessage?.content).toContain('"Brownies" (dessert)');
   });
 
+  it('passes the full instructions, sections and times so edits build on the real recipe', () => {
+    const builder = new ConversationBuilder('en');
+    const steps = Array.from({ length: 12 }, (_, i) => `${i + 1}. Do step number ${i + 1} carefully.`).join('\n');
+
+    const messages = builder.buildMessages('Make it vegetarian', [], {
+      current_form_state: {
+        title: 'Lasagne',
+        description: steps,
+        prep_time: 20,
+        total_time: 65,
+        sections: [
+          {
+            id: 's1',
+            title: 'Sauce',
+            ingredients: [{ id: 'i1', name: 'Tomato', amount: 400, unit: 'g' }],
+            instructions: 'Simmer the tomatoes for 30 minutes.',
+          },
+        ],
+      },
+    });
+
+    const content = messages.find(
+      (msg) => typeof msg.content === 'string' && msg.content.startsWith('Current form state:')
+    )?.content;
+
+    expect(content).toContain(steps);
+    expect(content).toContain('Prep time: 20 minutes');
+    expect(content).toContain('Total time: 65 minutes');
+    expect(content).toContain(
+      'Section "Sauce": Ingredients: 400 g Tomato. Instructions: Simmer the tomatoes for 30 minutes.'
+    );
+  });
+
   it('appends conversation history and builds multimodal user message when images provided', () => {
     const builder = new ConversationBuilder('en');
     const history: ChatMessage[] = [
