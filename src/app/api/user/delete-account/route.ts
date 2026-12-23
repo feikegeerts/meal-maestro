@@ -16,6 +16,7 @@ import {
   userProfiles,
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { cleanUpRecipeImages } from "@/lib/image-service";
 
 export async function POST(request: NextRequest) {
   try {
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
       const txDb = drizzleWs(pool);
 
       // All deletes run inside a single transaction — any failure rolls back everything
-      const deletedData = await txDb.transaction(async (tx) => {
+      const { deletedData, deletedRecipes } = await txDb.transaction(async (tx) => {
         const data: Record<string, number> = {};
 
         // Delete user data in dependency order (child tables before parent)
@@ -127,12 +128,11 @@ export async function POST(request: NextRequest) {
             .returning({ id: usageAlertEvents.id })
         ).length;
 
-        data.recipes = (
-          await tx
-            .delete(recipes)
-            .where(eq(recipes.userId, userId))
-            .returning({ id: recipes.id })
-        ).length;
+        const deletedRecipes = await tx
+          .delete(recipes)
+          .where(eq(recipes.userId, userId))
+          .returning({ imageUrl: recipes.imageUrl, userId: recipes.userId });
+        data.recipes = deletedRecipes.length;
 
         // userProfiles last — it's the parent record; deleting it cascades auth session
         data.user_profiles = (
@@ -146,10 +146,13 @@ export async function POST(request: NextRequest) {
         // For now, the auth session is invalidated when the user profile is deleted
         data.auth_users = 1;
 
-        return data;
+        return { deletedData: data, deletedRecipes };
       });
 
       await pool.end();
+
+      // Only after the commit: a rollback must not leave recipes without images
+      await cleanUpRecipeImages(deletedRecipes);
 
       // Note: api_usage data is preserved (no CASCADE DELETE constraint)
       // This maintains cost tracking data for business purposes (GDPR compliant)
