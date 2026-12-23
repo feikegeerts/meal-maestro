@@ -48,7 +48,7 @@ Open **PowerShell** (Start menu → search "PowerShell" or "Windows Terminal"). 
 3. **pnpm 12**
    - In PowerShell:
      ```powershell
-     npm install -g pnpm@12.6.0
+     npm install -g pnpm@12.30.1
      pnpm --version   # should show 12.x
      ```
    - If PowerShell says `pnpm` is not recognized, close and reopen PowerShell. If it still fails, see Troubleshooting.
@@ -290,7 +290,7 @@ These are maintainer-specific defaults that may be worth changing in your fork:
 
 | Problem | Likely cause | Fix |
 |---|---|---|
-| `'pnpm' is not recognized as the name of a cmdlet...` | Terminal opened before install / npm global bin not in PATH | Close and reopen PowerShell; run `npm install -g pnpm@12.6.0` again; check `Get-Command pnpm`. |
+| `'pnpm' is not recognized as the name of a cmdlet...` | Terminal opened before install / npm global bin not in PATH | Close and reopen PowerShell; run `npm install -g pnpm@12.30.1` again; check `Get-Command pnpm`. |
 | `pnpm.ps1 cannot be loaded because running scripts is disabled` | PowerShell execution policy blocks npm/pnpm scripts | Run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`, confirm, reopen PowerShell. |
 | `node` is not recognized | Node.js not on PATH | Reinstall Node.js 24 with **Add to PATH**, then reopen PowerShell. |
 | `pnpm install` fails with `EPERM` / file in use | Project inside OneDrive, or VS Code/dev server has files locked | Move the project outside OneDrive (e.g. `C:\Users\<you>\Projects\meal-maestro`), close VS Code/dev servers, delete `node_modules` (`Remove-Item -Recurse -Force node_modules`), run `pnpm install` again. |

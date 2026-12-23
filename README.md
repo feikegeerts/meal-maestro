@@ -110,7 +110,7 @@ Meal Maestro is an AI-augmented recipe management platform. Users can store and 
 ### Prerequisites
 
 - Node.js 24.x
-- pnpm (12.x — `corepack enable` or `npm install -g pnpm@12.6.0`)
+- pnpm (12.x — `corepack enable` or `npm install -g pnpm@12.30.1`)
 - Git
 
 ### Setting up your own fork
