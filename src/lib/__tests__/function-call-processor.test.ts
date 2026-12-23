@@ -177,6 +177,64 @@ describe('FunctionCallProcessor.processFunctionCall', () => {
     expect(result.responseContent).toBe('AI response');
   });
 
+  describe('follow-up completions', () => {
+    const usage = { model: 'gpt-test', promptTokens: 5, completionTokens: 10, totalTokens: 15 };
+    const completionWith = (args: Record<string, unknown>) =>
+      ({
+        completion: {
+          choices: [
+            { message: { content: 'AI response', tool_calls: [buildToolCall('update_recipe_form', args)] } },
+          ],
+        },
+        usage,
+      } as unknown as Awaited<ReturnType<typeof createChatCompletion>>);
+
+    it('tracks usage and prefers the times stated by the website', async () => {
+      mockedExtractRecipeFromUrl.mockResolvedValueOnce({
+        success: true,
+        formUpdate: { title: 'Soup', total_time: 45 },
+      });
+      mockedUpdateRecipeForm.mockResolvedValueOnce({ formUpdate: {}, success: true });
+      mockedCreateChatCompletion.mockResolvedValueOnce(
+        completionWith({ title: 'Soup', prep_time: 60, total_time: 90 })
+      );
+
+      const trackUsage = vi.fn().mockResolvedValue(undefined);
+      const processor = new FunctionCallProcessor('en', undefined, undefined, undefined, trackUsage);
+      await processor.processFunctionCall(
+        buildToolCall('extract_recipe_from_url', { url: 'https://example.com' }),
+        [],
+        null
+      );
+
+      expect(trackUsage).toHaveBeenCalledExactlyOnceWith(usage);
+      expect(mockedUpdateRecipeForm).toHaveBeenCalledWith({
+        title: 'Soup',
+        prep_time: undefined,
+        total_time: 45,
+      });
+    });
+
+    it('tracks usage when recovering a blocked site from its title', async () => {
+      mockedExtractRecipeFromUrl.mockResolvedValueOnce({
+        success: false,
+        formUpdate: { title: 'Soup' },
+      });
+      mockedUpdateRecipeForm.mockResolvedValueOnce({ formUpdate: {}, success: true });
+      mockedCreateChatCompletion.mockResolvedValueOnce(completionWith({ title: 'Soup' }));
+
+      const trackUsage = vi.fn().mockResolvedValue(undefined);
+      const processor = new FunctionCallProcessor('en', undefined, undefined, undefined, trackUsage);
+      await processor.processFunctionCall(
+        buildToolCall('extract_recipe_from_url', { url: 'https://example.com' }),
+        [],
+        null
+      );
+
+      expect(trackUsage).toHaveBeenCalledExactlyOnceWith(usage);
+    });
+  });
+
   it('returns extract_recipe_from_url error when pipeline throws', async () => {
     mockedExtractRecipeFromUrl.mockRejectedValueOnce(new Error('network failure'));
 

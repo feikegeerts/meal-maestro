@@ -75,7 +75,8 @@ export const RecipePostBodySchema = z.object({
   category: z.enum(recipeCategoryValues),
   description: z.string().optional(),
   season: z.enum(recipeSeasonValues).optional(),
-  cuisine: z.enum(cuisineTypeValues).optional(),
+  // null clears the stored cuisine
+  cuisine: z.enum(cuisineTypeValues).nullable().optional(),
   diet_types: z.array(z.enum(dietTypeValues)).optional(),
   cooking_methods: z.array(z.enum(cookingMethodTypeValues)).optional(),
   dish_types: z.array(z.enum(dishTypeValues)).optional(),
@@ -112,6 +113,14 @@ export const RecipeBulkPatchBodySchema = z.object({
 });
 
 // Chat
+const FormStateIngredientSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  amount: z.number().nullable().optional(),
+  unit: z.string().nullable().optional(),
+  notes: z.string().optional(),
+});
+
 const ConversationMessageSchema = z.object({
   role: z.enum(["user", "assistant", "system", "tool"]),
   content: z.string(),
@@ -136,18 +145,21 @@ export const ChatBodySchema = z.object({
       current_form_state: z
         .object({
           title: z.string().optional(),
-          ingredients: z
+          ingredients: z.array(FormStateIngredientSchema).optional(),
+          sections: z
             .array(
               z.object({
                 id: z.string(),
-                name: z.string(),
-                amount: z.number().nullable().optional(),
-                unit: z.string().nullable().optional(),
-                notes: z.string().optional(),
+                title: z.string(),
+                ingredients: z.array(FormStateIngredientSchema),
+                instructions: z.string(),
               }),
             )
+            .nullable()
             .optional(),
           servings: z.number().optional(),
+          prep_time: z.number().nullable().optional(),
+          total_time: z.number().nullable().optional(),
           description: z.string().optional(),
           category: z.string().optional(),
           tags: z.array(z.string()).optional(),

@@ -218,7 +218,7 @@ export interface RecipeInput {
   description: string;
   category: string;
   season?: string;
-  cuisine?: string;
+  cuisine?: string | null;
   diet_types?: string[];
   cooking_methods?: string[];
   dish_types?: string[];

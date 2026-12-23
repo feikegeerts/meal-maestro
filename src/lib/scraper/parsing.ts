@@ -1,3 +1,24 @@
+/**
+ * Converts an ISO 8601 duration as used in recipe JSON-LD ("PT1H30M") to whole
+ * minutes. Returns undefined when it is missing, zero or not parseable.
+ */
+export function parseDurationToMinutes(
+  duration: string | undefined
+): number | undefined {
+  const match = duration
+    ?.trim()
+    .match(
+      /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+    );
+  if (!match) return undefined;
+
+  const [days, hours, minutes, seconds] = match
+    .slice(1)
+    .map((part) => Number(part ?? 0));
+  const total = Math.round(days * 1440 + hours * 60 + minutes + seconds / 60);
+  return total > 0 ? total : undefined;
+}
+
 export function extractTitleFromUrl(url: string): string | null {
   try {
     const urlObj = new URL(url);

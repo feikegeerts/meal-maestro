@@ -23,6 +23,8 @@ export interface AIRecipeData {
     }>;
   }>;
   servings?: number;
+  prep_time?: number;
+  total_time?: number;
   category?: string;
   cuisine?: string;
   diet_types?: string[];
@@ -51,6 +53,8 @@ export class FormTransformerService {
       ...(recipeData.title && { title: recipeData.title }),
       ...(recipeData.description && { description: recipeData.description }),
       ...(recipeData.servings && { servings: recipeData.servings }),
+      ...(recipeData.prep_time && { prep_time: recipeData.prep_time }),
+      ...(recipeData.total_time && { total_time: recipeData.total_time }),
       ...(recipeData.category && { category: recipeData.category }),
       ...(recipeData.cuisine && { cuisine: recipeData.cuisine }),
       ...(recipeData.diet_types && { diet_types: recipeData.diet_types }),
@@ -162,7 +166,8 @@ export class FormTransformerService {
       notes: formData.notes,
       description: formData.description,
       category: formData.category,
-      cuisine: formData.cuisine,
+      // undefined is dropped from the JSON body, so send null to clear it
+      cuisine: formData.cuisine ?? null,
       diet_types: formData.diet_types,
       cooking_methods: formData.cooking_methods,
       dish_types: formData.dish_types,

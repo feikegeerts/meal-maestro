@@ -1,4 +1,4 @@
-import { createChatCompletion } from "./openai-service";
+import { createChatCompletion, type OpenAIUsageData } from "./openai-service";
 import { usageTrackingService } from "./usage-tracking-service";
 import { usageLimitService, MonthlySpendLimitError } from "./usage-limit-service";
 import { MONTHLY_SPEND_CAP_USD } from "@/config/usage-limits";
@@ -164,7 +164,26 @@ export class RecipeChatService {
       unitPreference,
       userCustomUnits,
       () => usageLimitService.assertWithinMonthlyLimit(this.userId),
+      (usage) => this.trackUsage(usage),
     );
+  }
+
+  /** Log the cost of one completion; every OpenAI call must pass through here. */
+  private async trackUsage(usage: OpenAIUsageData) {
+    const usageLog = await usageTrackingService.logUsage(
+      this.userId,
+      "/api/recipes/chat",
+      usage
+    );
+
+    if (!usageLog.success) {
+      console.warn(
+        "🟡 [RecipeChatService] Failed to log usage:",
+        usageLog.error
+      );
+    }
+
+    return usageLog;
   }
 
   private loadMessages(locale: string): Record<string, unknown> {
@@ -314,18 +333,9 @@ export class RecipeChatService {
     );
 
     // Log usage for cost tracking and outlier detection
-    const usageLog = await usageTrackingService.logUsage(
-      this.userId,
-      "/api/recipes/chat",
-      usage
-    );
+    const usageLog = await this.trackUsage(usage);
 
-    if (!usageLog.success) {
-      console.warn(
-        "🟡 [RecipeChatService] Failed to log usage:",
-        usageLog.error
-      );
-    } else if (usageLog.limitReached) {
+    if (usageLog.success && usageLog.limitReached) {
       throw new MonthlySpendLimitError(
         MONTHLY_SPEND_CAP_USD,
         usageLog.summary?.totalCost ?? usageLog.cost ?? MONTHLY_SPEND_CAP_USD
@@ -357,11 +367,9 @@ export class RecipeChatService {
 
           await usageLimitService.assertWithinMonthlyLimit(this.userId);
 
-          const { completion: secondCompletion } = await createChatCompletion(
-            followUpMessages,
-            [],
-            "none"
-          );
+          const { completion: secondCompletion, usage: secondUsage } =
+            await createChatCompletion(followUpMessages, [], "none");
+          await this.trackUsage(secondUsage);
 
           responseContent = secondCompletion.choices[0].message.content;
         } catch (error) {
@@ -410,11 +418,9 @@ export class RecipeChatService {
 
           await usageLimitService.assertWithinMonthlyLimit(this.userId);
 
-          const { completion: secondCompletion } = await createChatCompletion(
-            followUpMessages,
-            [],
-            "none"
-          );
+          const { completion: secondCompletion, usage: secondUsage } =
+            await createChatCompletion(followUpMessages, [], "none");
+          await this.trackUsage(secondUsage);
 
           // Combine the function result response with the follow-up response
           const followUpContent = secondCompletion.choices[0].message.content;

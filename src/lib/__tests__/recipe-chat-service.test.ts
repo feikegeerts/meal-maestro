@@ -358,6 +358,7 @@ describe("RecipeChatService", () => {
       "en",
       "traditional-metric",
       [],
+      expect.any(Function),
       expect.any(Function)
     );
     expect(getAvailableFunctionsMock).toHaveBeenCalledWith(
@@ -432,7 +433,7 @@ describe("RecipeChatService", () => {
       },
     });
 
-    logUsageMock.mockResolvedValueOnce({ success: true, limitReached: false });
+    logUsageMock.mockResolvedValue({ success: true, limitReached: false });
 
     processorMocks.processFunctionCall.mockResolvedValueOnce({
       functionResult: {
@@ -460,6 +461,12 @@ describe("RecipeChatService", () => {
 
     expect(assertWithinMonthlyLimitMock).toHaveBeenCalledTimes(2);
     expect(createChatCompletionMock).toHaveBeenCalledTimes(2);
+    expect(logUsageMock).toHaveBeenCalledTimes(2);
+    expect(logUsageMock).toHaveBeenLastCalledWith(
+      expect.any(String),
+      "/api/recipes/chat",
+      expect.objectContaining({ totalTokens: 3 })
+    );
     expect(createChatCompletionMock).toHaveBeenNthCalledWith(
       2,
       expect.any(Array),
@@ -532,7 +539,7 @@ describe("RecipeChatService", () => {
       },
     });
 
-    logUsageMock.mockResolvedValueOnce({ success: true, limitReached: false });
+    logUsageMock.mockResolvedValue({ success: true, limitReached: false });
 
     processorMocks.processFunctionCall.mockResolvedValueOnce({
       functionResult: {
@@ -560,6 +567,12 @@ describe("RecipeChatService", () => {
 
     expect(assertWithinMonthlyLimitMock).toHaveBeenCalledTimes(2);
     expect(createChatCompletionMock).toHaveBeenCalledTimes(2);
+    expect(logUsageMock).toHaveBeenCalledTimes(2);
+    expect(logUsageMock).toHaveBeenLastCalledWith(
+      expect.any(String),
+      "/api/recipes/chat",
+      expect.objectContaining({ totalTokens: 3 })
+    );
     expect(createChatCompletionMock).toHaveBeenNthCalledWith(
       2,
       expect.any(Array),
@@ -666,6 +679,7 @@ describe("RecipeChatService", () => {
       "nl",
       "imperial",
       ["Jar", "Box"],
+      expect.any(Function),
       expect.any(Function)
     );
     expect(result).toEqual(formattedResponse);
@@ -759,6 +773,7 @@ describe("RecipeChatService", () => {
       "en",
       "mixed",
       [],
+      expect.any(Function),
       expect.any(Function)
     );
     expect(consoleErrorSpy).toHaveBeenCalledWith(

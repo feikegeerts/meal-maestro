@@ -14,16 +14,26 @@ export interface ChatMessage {
   tool_call_id?: string;
 }
 
+interface FormIngredient {
+  id: string;
+  name: string;
+  amount?: number | null;
+  unit?: string | null;
+  notes?: string;
+}
+
 export interface FormUpdate {
   title?: string;
-  ingredients?: Array<{
+  ingredients?: FormIngredient[];
+  sections?: Array<{
     id: string;
-    name: string;
-    amount?: number | null;
-    unit?: string | null;
-    notes?: string;
-  }>;
+    title: string;
+    ingredients: FormIngredient[];
+    instructions: string;
+  }> | null;
   servings?: number;
+  prep_time?: number | null;
+  total_time?: number | null;
   description?: string;
   category?: string;
   tags?: string[];
@@ -203,28 +213,32 @@ export class ConversationBuilder {
       formContextParts.push(`Servings: ${formState.servings}`);
     }
 
-    if (formState.ingredients && formState.ingredients.length > 0) {
-      // Skip empty default ingredient
-      const nonEmptyIngredients = formState.ingredients.filter((ing) =>
-        ing.name?.trim()
-      );
-      if (nonEmptyIngredients.length > 0) {
-        const ingredientList = nonEmptyIngredients
-          .map((ing) =>
-            `${ing.amount || ""} ${ing.unit || ""} ${ing.name}`.trim()
-          )
-          .join(", ");
-        formContextParts.push(`Ingredients: ${ingredientList}`);
-      }
+    if (typeof formState.prep_time === "number") {
+      formContextParts.push(`Prep time: ${formState.prep_time} minutes`);
     }
 
-    if (formState.description) {
-      const truncatedDescription =
-        formState.description.length > 100
-          ? `${formState.description.slice(0, 100)}...`
-          : formState.description;
-      formContextParts.push(`Instructions: ${truncatedDescription}`);
+    if (typeof formState.total_time === "number") {
+      formContextParts.push(`Total time: ${formState.total_time} minutes`);
     }
+
+    const ingredientList = this.formatIngredients(formState.ingredients);
+    if (ingredientList) {
+      formContextParts.push(`Ingredients: ${ingredientList}`);
+    }
+
+    // Never truncate: the model rewrites the full text, so anything it cannot
+    // see here would be replaced by invented steps.
+    if (formState.description) {
+      formContextParts.push(`Instructions: ${formState.description}`);
+    }
+
+    formState.sections?.forEach((section) => {
+      formContextParts.push(
+        `Section "${section.title}": Ingredients: ${
+          this.formatIngredients(section.ingredients) || "none"
+        }. Instructions: ${section.instructions || "none"}`
+      );
+    });
 
     if (formState.tags && formState.tags.length > 0) {
       formContextParts.push(`Tags: ${formState.tags.join(", ")}`);
@@ -240,6 +254,13 @@ export class ConversationBuilder {
     return formContextParts.length > 0
       ? `Current form state: ${formContextParts.join("; ")}`
       : null;
+  }
+
+  private formatIngredients(ingredients: FormIngredient[] = []): string {
+    return ingredients
+      .filter((ing) => ing.name?.trim()) // Skip empty default ingredient
+      .map((ing) => `${ing.amount || ""} ${ing.unit || ""} ${ing.name}`.trim())
+      .join(", ");
   }
 
   private buildRecipeContextMessage(
