@@ -18,6 +18,14 @@ test("add, check, uncheck, and delete a shopping-list item", async ({ page }) =>
       page.getByRole("heading", { name: "Boodschappenlijst", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
+    // With a slow refetch, a new item has to be usable before the list reloads
+    await page.route("**/api/shopping-list", async (route) => {
+      if (route.request().method() === "GET") {
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+      }
+      await route.continue();
+    });
+
     await page
       .getByRole("textbox", { name: "New shopping list item" })
       .fill(itemName);
