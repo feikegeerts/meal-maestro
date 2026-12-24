@@ -58,8 +58,8 @@ export function ChatMessage({ role, content, timestamp, userProfile, locale, ima
           )}
           <div className={`text-xs mt-1 text-right ${
             isUser 
-              ? 'text-primary-foreground/70' 
-              : 'text-muted-foreground/70'
+              ? 'text-primary-foreground' 
+              : 'text-muted-foreground'
           }`}>
             {timestamp 
               ? new Date(timestamp).toLocaleTimeString(locale || 'en', { 

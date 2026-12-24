@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
   release:
@@ -46,13 +47,30 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ steps.package.outputs.tag }}
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "GitHub release $RELEASE_TAG already exists; skipping."
             exit 0
           fi
 
-          gh release create "$RELEASE_TAG" \
-            --target "$RELEASE_SHA" \
-            --title "$RELEASE_TAG" \
-            --generate-notes
+          # The release notes are the description of the merged release pull
+          # request, up to the first line with only "---".
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${RELEASE_SHA}/pulls" \
+            --jq '[.[] | select(.base.ref == "main" and .merged_at != null)][0].body // ""' |
+            tr -d '\r' | sed '/^---$/,$d' > notes.md
+
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "No release notes in the pull request; using generated notes."
+            gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" \
+              --title "$RELEASE_TAG" --generate-notes
+            exit 0
+          fi
+
+          previous_tag="$(gh release view --json tagName --jq .tagName || true)"
+          if [[ -n "$previous_tag" ]]; then
+            printf '\n**Full changelog**: %s/%s/compare/%s...%s\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous_tag" "$RELEASE_TAG" >> notes.md
+          fi
+          gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" \
+            --title "$RELEASE_TAG" --notes-file notes.md

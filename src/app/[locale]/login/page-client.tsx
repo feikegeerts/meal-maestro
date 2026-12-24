@@ -10,7 +10,7 @@ import { EmailPasswordForm } from "@/components/auth/email-password-form";
 // import { MagicLinkForm } from "@/components/auth/magic-link-form";
 import { PageLoading } from "@/components/ui/page-loading";
 import { PageWrapper } from "@/components/ui/page-wrapper";
-import { ChefHatIcon } from "@/components/ui/chef-hat-icon";
+import { Logo } from "@/components/ui/logo";
 import { useLocale, useTranslations } from 'next-intl';
 import {
   sanitizeRedirectPath,
@@ -103,11 +103,7 @@ function LoginContent() {
             {/* Header */}
             <div className="text-center lg:text-left space-y-4">
               <div className="flex items-center justify-center lg:justify-start">
-                <ChefHatIcon
-                  className="h-14 w-14 md:h-16 md:w-16 text-primary"
-                  width={64}
-                  height={64}
-                />
+                <Logo className="h-16 md:h-19" />
               </div>
               <div className="space-y-3 lg:space-y-4">
                 <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-foreground leading-tight">

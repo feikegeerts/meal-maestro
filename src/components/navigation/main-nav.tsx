@@ -3,7 +3,7 @@
 import { Link, usePathname, useRouter } from "@/app/i18n/routing";
 import { useState, useEffect } from "react";
 import { BookOpen, Menu, LogOut, User, Shield, Globe, Info, Settings, ShoppingCart } from "lucide-react";
-import { ChefHatIcon } from "@/components/ui/chef-hat-icon";
+import { Logo } from "@/components/ui/logo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
@@ -156,7 +156,7 @@ export function MainNav() {
         <div className="flex h-16 items-center justify-between">
           {/* Logo and Brand */}
           <Link href="/" className="flex items-center space-x-2">
-            <ChefHatIcon className="h-8 w-8 text-primary" width={32} height={32} />
+            <Logo className="h-8" />
             <span className="text-xl font-bold">Meal Maestro</span>
           </Link>
 
@@ -384,7 +384,7 @@ export function MainNav() {
               <SheetContent side="right" className="w-[300px] sm:w-[400px]">
                 <SheetHeader>
                   <SheetTitle className="flex items-center space-x-2">
-                    <ChefHatIcon className="h-6 w-6 text-primary" width={24} height={24} />
+                    <Logo className="h-7" />
                     <span>{t('navigation')}</span>
                   </SheetTitle>
                 </SheetHeader>

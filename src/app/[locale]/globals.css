@@ -66,7 +66,7 @@
   --card-foreground: oklch(0.15 0.02 240);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.15 0.02 240);
-  --primary: oklch(0.55 0.12 145);
+  --primary: oklch(0.5 0.12 145);
   --primary-foreground: oklch(0.98 0.005 240);
   --secondary: oklch(0.94 0.008 240);
   --secondary-foreground: oklch(0.25 0.02 240);
@@ -77,7 +77,7 @@
   --destructive: oklch(0.62 0.16 27.5);
   --border: oklch(0.88 0.008 240);
   --input: oklch(0.88 0.008 240);
-  --ring: oklch(0.55 0.12 145);
+  --ring: oklch(0.5 0.12 145);
   --chart-1: oklch(0.55 0.12 145);
   --chart-2: oklch(0.48 0.1 140);
   --chart-3: oklch(0.62 0.14 150);
@@ -85,15 +85,15 @@
   --chart-5: oklch(0.58 0.16 148);
   --sidebar: oklch(0.96 0.008 240);
   --sidebar-foreground: oklch(0.15 0.02 240);
-  --sidebar-primary: oklch(0.55 0.12 145);
+  --sidebar-primary: oklch(0.5 0.12 145);
   --sidebar-primary-foreground: oklch(0.98 0.005 240);
   --sidebar-accent: oklch(0.92 0.01 240);
   --sidebar-accent-foreground: oklch(0.25 0.02 240);
   --sidebar-border: oklch(0.88 0.008 240);
-  --sidebar-ring: oklch(0.55 0.12 145);
+  --sidebar-ring: oklch(0.5 0.12 145);
 
   /* Additional semantic colors */
-  --success: oklch(0.55 0.12 145);
+  --success: oklch(0.5 0.12 145);
   --success-foreground: oklch(0.98 0.005 240);
   --warning: oklch(0.65 0.15 65);
   --warning-foreground: oklch(0.98 0.005 240);
@@ -103,6 +103,11 @@
   --info-foreground: oklch(0.98 0.005 240);
   --purple: oklch(0.58 0.14 320);
   --purple-foreground: oklch(0.98 0.005 240);
+
+  /* Logo */
+  --logo-letter: var(--primary);
+  --logo-ribbon: oklch(0.71 0.154 34);
+  --logo-fold: oklch(0.59 0.148 34);
 }
 
 .dark {
@@ -122,7 +127,7 @@
   --secondary: oklch(0.27 0.015 240);
   --secondary-foreground: oklch(0.92 0.01 240);
   --muted: oklch(0.27 0.015 240);
-  --muted-foreground: oklch(0.6 0.015 240);
+  --muted-foreground: oklch(0.68 0.015 240);
   --accent: oklch(0.32 0.018 240);
   --accent-foreground: oklch(0.92 0.01 240);
   --destructive: oklch(0.704 0.191 22.216);
@@ -154,6 +159,11 @@
   --info-foreground: oklch(0.18 0.008 240);
   --purple: oklch(0.68 0.14 320);
   --purple-foreground: oklch(0.18 0.008 240);
+
+  /* Logo */
+  --logo-letter: oklch(0.97 0.031 85);
+  --logo-ribbon: oklch(0.78 0.127 35);
+  --logo-fold: oklch(0.66 0.139 34);
 }
 
 @layer base {

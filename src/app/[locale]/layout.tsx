@@ -4,7 +4,6 @@ import { AuthProvider } from "@/lib/auth-context";
 import { CustomUnitsProvider } from "@/contexts/custom-units-context";
 import { MainNav } from "@/components/navigation/main-nav";
 import { Footer } from "@/components/footer";
-import { Toaster } from "sonner";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
 import homepageEn from "@/messages/homepage.en.json";
@@ -15,6 +14,7 @@ import { notFound } from "next/navigation";
 import { routing } from "../i18n/routing";
 import { setRequestLocale } from "next-intl/server";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ThemedToaster } from "@/components/themed-toaster";
 import { PWAInstallBanner } from "@/components/pwa/install-banner";
 import { LocalizedWebsiteSchema } from "@/components/seo/localized-website-schema";
 import { QueryProvider } from "@/components/providers/query-provider";
@@ -90,7 +90,7 @@ export default async function LocaleLayout({
                 <main className="flex-1">{children}</main>
                 <Footer />
               </div>
-              <Toaster richColors position="top-right" theme="system" />
+              <ThemedToaster richColors position="top-right" />
               <PWAInstallBanner />
               <LocalizedWebsiteSchema />
             </CustomUnitsProvider>

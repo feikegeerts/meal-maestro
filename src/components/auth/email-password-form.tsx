@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import Link from "next/link";
+import { Link } from "@/app/i18n/routing";
 
 export function EmailPasswordForm() {
   const { signInWithEmail, signUpWithEmail } = useAuth();

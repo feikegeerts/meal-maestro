@@ -13,7 +13,7 @@ import {
   DollarSign,
   Info,
 } from "lucide-react";
-import { ChefHatIcon } from "@/components/ui/chef-hat-icon";
+import { Logo } from "@/components/ui/logo";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import {
@@ -177,11 +177,7 @@ export default function AboutPage() {
               <div className="space-y-6">
                 <div className="flex items-center justify-center gap-4 mb-12">
                   <div className="p-3 bg-primary/20 rounded-2xl backdrop-blur-sm border border-primary/20">
-                    <ChefHatIcon
-                      className="h-12 w-12 text-primary"
-                      width={48}
-                      height={48}
-                    />
+                    <Logo className="h-14" />
                   </div>
                   <h1 className="text-5xl md:text-6xl font-bold text-foreground">
                     {t("title")}

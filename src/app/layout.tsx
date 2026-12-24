@@ -33,7 +33,10 @@ export const metadata: Metadata = {
   creator: "Meal Maestro",
   publisher: "Meal Maestro",
   icons: {
-    icon: "/chef-hat-sparkle.svg",
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+    ],
     apple: {
       url: "/apple-touch-icon.png",
       sizes: "180x180",
@@ -73,7 +76,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "oklch(0.55 0.12 145)" },
+    { media: "(prefers-color-scheme: light)", color: "oklch(0.5 0.12 145)" },
     { media: "(prefers-color-scheme: dark)", color: "oklch(0.65 0.12 145)" },
   ],
 };

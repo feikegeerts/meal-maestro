@@ -1,7 +1,8 @@
 "use client";
 
-import { ChefHat, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/ui/logo";
 import { Link } from "@/app/i18n/routing";
 import { useTranslations } from "next-intl";
 
@@ -21,7 +22,7 @@ export default function TermsOfServicePage() {
               </Button>
             </Link>
             <div className="flex items-center gap-2">
-              <ChefHat className="h-6 w-6 text-primary" />
+              <Logo className="h-7" />
               <span className="font-semibold text-lg">Meal Maestro</span>
             </div>
           </div>
