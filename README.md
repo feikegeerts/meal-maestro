@@ -274,9 +274,10 @@ synced afterwards. Once it is merged and the `CI/CD` workflow passes:
 3. The workflow creates the matching `v<version>` tag and GitHub Release on the
    exact `main` commit.
 
-The workflow is idempotent and skips releases that already exist. GitHub
-generated release notes are the source of truth for new releases; the committed
-`CHANGELOG.md` remains historical unless updated manually.
+The workflow is idempotent and skips releases that already exist. The release
+notes are the description of the release pull request, up to the first `---`
+line; `AGENTS.md` describes how to write them. GitHub Releases is the source of
+truth for new releases; the committed `CHANGELOG.md` remains historical.
 
 ---
 

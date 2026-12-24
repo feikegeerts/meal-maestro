@@ -223,13 +223,13 @@ Add unit conversion:
 
 ## Pull Request / Commit Guidance
 
-This project uses **Conventional Commits** for readable history and GitHub-generated release notes. Version bumps are selected explicitly during release preparation. Every commit message must follow the format:
+This project uses **Conventional Commits** for a readable history. Release notes are written by hand in the release pull request (see below). Version bumps are selected explicitly during release preparation. Every commit message must follow the format:
 
 ```
 <type>: <description>
 ```
 
-| Type | Release-note section |
+| Type | Use for |
 |---|---|
 | `feat: ...` | Features |
 | `fix: ...` | Bug Fixes |
@@ -249,13 +249,24 @@ This project uses **Conventional Commits** for readable history and GitHub-gener
 
 1. Develop and validate changes on `preview`. Feature branches target `preview`, never `main`: CI does not run for other pull requests to `main`, and `main` requires it.
 2. Before the production PR, run `pnpm version <patch|minor|major> --no-git-tag-version` on `preview`, commit the package version, and push it.
-3. Merge the `preview` → `main` pull request with a **merge commit** after CI passes (type check, lint, unit, integration and E2E tests; see `docs/e2e-testing.md`). CI runs once, on the push to `preview`, and the pull request reuses that result. Never rebase or squash: that gives the commits new IDs on `main` and makes the branches diverge.
-4. After the `CI/CD` workflow succeeds for the `main` push, the `Release` workflow reads `package.json`, creates `v<version>` on the exact `main` commit, and publishes a GitHub Release with generated notes.
-5. If that release already exists, the workflow exits successfully without creating a duplicate.
+3. Open the `preview` → `main` pull request with the release notes as its description (see "Writing release notes") and let the user read them before merging.
+4. Merge the `preview` → `main` pull request with a **merge commit** after CI passes (type check, lint, unit, integration and E2E tests; see `docs/e2e-testing.md`). CI runs once, on the push to `preview`, and the pull request reuses that result. Never rebase or squash: that gives the commits new IDs on `main` and makes the branches diverge.
+5. After the `CI/CD` workflow succeeds for the `main` push, the `Release` workflow reads `package.json`, creates `v<version>` on the exact `main` commit, and publishes a GitHub Release with the notes from the pull request. Without a description it falls back to generated notes.
+6. If that release already exists, the workflow exits successfully without creating a duplicate.
 
 There is no generated release PR or release approval step. The existing `preview` → `main` pull request remains the sole production gate. New release notes are maintained by GitHub Releases rather than by an automated commit to `CHANGELOG.md`.
 
 Relevant workflow: `.github/workflows/release.yml`.
+
+### Writing release notes
+
+The release workflow publishes the pull request description up to the first line that contains only `---`. Put anything for reviewers (test results, checks before merging, known gaps) below that line.
+
+- Write in English, like everything else on GitHub: commits, pull requests and releases.
+- Write for people who use the app: say what they notice, not which function or library changed. "Nutrition values work again", not "set reasoning_effort to none".
+- Start with one bold line that sums up the release. Then use only the sections that apply: `### New`, `### Improved`, `### Fixed`, `### Good to know` (changed behaviour or limits) and `### Under the hood` (one or two lines at most).
+- One short sentence per item. Check every claim against the commits since the previous tag, and leave out changes that fix something introduced in the same release.
+- Never describe a vulnerability that is still open.
 
 ---
 
