@@ -1,29 +1,39 @@
 "use client";
 
 import { useMemo } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageWrapper } from "@/components/ui/page-wrapper";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ServingSizeSelector } from "@/components/serving-size-selector";
 import { MarkAsEatenSplitButton } from "@/components/recipes/mark-as-eaten-split-button";
 import { useAddToShoppingList } from "@/components/recipes/add-to-shopping-list";
+import { CookModeSwitch, useCookMode } from "@/components/recipes/cook-mode";
+import { getTagLabels } from "@/components/recipes/recipe-table-helpers";
 import {
   ArrowLeft,
   Calendar,
   CalendarDays,
+  Check,
   ChefHat,
   Clock,
   Edit,
+  Ellipsis,
   Loader2,
   Printer,
   ShoppingCart,
-  Tag,
   Trash2,
   RefreshCcw,
   Sparkles,
@@ -36,12 +46,12 @@ import {
   Utensils,
   X,
 } from "lucide-react";
-import type {
-  Recipe,
-  RecipeCategory,
+import {
   RecipeSeason,
-  RecipeNutritionValues,
-  RecipeIngredient,
+  type Recipe,
+  type RecipeCategory,
+  type RecipeNutritionValues,
+  type RecipeIngredient,
 } from "@/types/recipe";
 import {
   formatFraction,
@@ -67,7 +77,7 @@ interface RecipeDetailViewProps {
     date: string | null | undefined,
     fallback: string
   ) => string;
-  t: (key: string) => string;
+  t: (key: string, values?: Record<string, string | number | Date>) => string;
   tUnits: (key: string) => string;
   tNutrition?: (
     key: string,
@@ -131,6 +141,7 @@ export function RecipeDetailView({
   additionalActionButtons,
 }: RecipeDetailViewProps) {
   const tShopping = useTranslations("shoppingList");
+  const cookMode = useCookMode();
   const processedInstructions = useMemo(
     () => processInstructions(recipe.description),
     [recipe.description]
@@ -170,7 +181,11 @@ export function RecipeDetailView({
     handleAdd,
   } = useAddToShoppingList(recipe.id, allIngredients);
 
-  const renderIngredientList = (ingredients: RecipeIngredient[], showCheckboxes = false) => {
+  const renderIngredientList = (
+    ingredients: RecipeIngredient[],
+    showCheckboxes = false,
+    cookKey?: string
+  ) => {
     if (!ingredients || ingredients.length === 0) {
       return (
         <p className="text-sm text-muted-foreground">{t("ingredients")}</p>
@@ -256,6 +271,30 @@ export function RecipeDetailView({
         );
       }
 
+      if (cookMode.isOn && cookKey) {
+        const key = `${cookKey}-${ingredient.id}-${index}`;
+        const isDone = cookMode.isDone(key);
+        return (
+          <button
+            key={key}
+            type="button"
+            data-slot="cook-ingredient"
+            aria-pressed={isDone}
+            onClick={() => cookMode.toggleDone(key)}
+            className={`grid min-h-10 w-full cursor-pointer grid-cols-12 items-center gap-3 rounded-md py-1.5 text-left outline-none transition-opacity hover:bg-primary/10 focus-visible:ring-[3px] focus-visible:ring-ring/60 ${
+              isDone ? "line-through opacity-50" : ""
+            }`}
+          >
+            <span className="col-span-4 text-right text-sm font-semibold">
+              {amountText}
+            </span>
+            <span className="col-span-8 text-sm leading-relaxed">
+              {ingredientNameWithNotes}
+            </span>
+          </button>
+        );
+      }
+
       return (
         <div
           key={`${ingredient.id}-${index}`}
@@ -274,9 +313,9 @@ export function RecipeDetailView({
     });
   };
 
-  const hasTimeMeta =
-    typeof recipe.prep_time === "number" ||
-    typeof recipe.total_time === "number";
+  const prepTime = recipe.prep_time || null;
+  const totalTime = recipe.total_time || null;
+  const tags = getTagLabels(recipe, translateTag);
   const referenceText = recipe.reference?.trim() ?? "";
   const referenceIsLink =
     referenceText.length > 0 && UrlDetector.isValidUrl(referenceText);
@@ -286,22 +325,58 @@ export function RecipeDetailView({
     Array.isArray(recipe.utensils) && recipe.utensils.length > 0
       ? recipe.utensils
       : [];
-  const hasUtensils = utensils.length > 0;
 
-  const renderInstructionsContent = (instructions: string) => {
+  const renderInstructionsContent = (
+    instructions: string,
+    cookKey?: string
+  ) => {
     const processed = processInstructions(instructions || "");
 
     if (processed.isStepFormat && processed.steps.length > 1) {
       return (
         <div className="space-y-5">
-          {processed.steps.map((step, index) => (
-            <div key={index} className="flex items-center gap-4">
-              <div className="flex-shrink-0 w-9 h-9 bg-card border-2 border-primary text-primary rounded-full flex items-center justify-center font-bold text-sm shadow-sm">
-                {index + 1}
+          {processed.steps.map((step, index) => {
+            if (cookMode.isOn && cookKey) {
+              const key = `${cookKey}-step-${index}`;
+              const isDone = cookMode.isDone(key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  data-slot="cook-step"
+                  aria-pressed={isDone}
+                  onClick={() => cookMode.toggleDone(key)}
+                  className={`flex w-full cursor-pointer items-center gap-4 rounded-md text-left outline-none transition-opacity focus-visible:ring-[3px] focus-visible:ring-ring/60 ${
+                    isDone ? "opacity-50" : ""
+                  }`}
+                >
+                  <span
+                    className={`grid size-9 shrink-0 place-items-center rounded-full border-2 border-primary text-sm font-bold shadow-sm ${
+                      isDone
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-card text-primary"
+                    }`}
+                  >
+                    {isDone ? (
+                      <Check className="size-5" aria-hidden="true" />
+                    ) : (
+                      index + 1
+                    )}
+                  </span>
+                  <span className="text-base leading-relaxed">{step}</span>
+                </button>
+              );
+            }
+
+            return (
+              <div key={index} className="flex items-center gap-4">
+                <div className="flex-shrink-0 w-9 h-9 bg-card border-2 border-primary text-primary rounded-full flex items-center justify-center font-bold text-sm shadow-sm">
+                  {index + 1}
+                </div>
+                <p className="leading-relaxed text-base">{step}</p>
               </div>
-              <p className="leading-relaxed text-base">{step}</p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       );
     }
@@ -419,6 +494,52 @@ export function RecipeDetailView({
     );
   }
 
+  const details = (
+    <div className="metadata-block flex flex-col gap-2.5 text-sm leading-relaxed print:gap-2">
+      {referenceText && (
+        <div className="flex items-start gap-2">
+          <Link2
+            className="mt-1 size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          {referenceIsLink ? (
+            <a
+              href={referenceText}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-w-0 underline underline-offset-4 [overflow-wrap:anywhere]"
+            >
+              {new URL(referenceText).hostname.replace(/^www\./, "")}
+            </a>
+          ) : (
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {referenceText}
+            </span>
+          )}
+        </div>
+      )}
+      {pairingWineText && (
+        <div className="flex items-start gap-2">
+          <Wine
+            className="mt-1 size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span>{pairingWineText}</span>
+        </div>
+      )}
+      <div className="flex items-center gap-2 print:hidden">
+        <CalendarDays
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <span>
+          <span className="text-muted-foreground">{t("createdDetail")}:</span>{" "}
+          {formatDateWithFallback(recipe.created_at, t("never"))}
+        </span>
+      </div>
+    </div>
+  );
+
   return (
     <PageWrapper>
       <PageHeader
@@ -428,289 +549,144 @@ export function RecipeDetailView({
         actions={headerActions}
       />
 
-      <Card className="mb-8 print:shadow-none print:border">
+      <Card className="mb-4 max-lg:gap-0 max-lg:overflow-hidden max-lg:py-0 sm:mb-8 print:shadow-none print:border">
         <CardContent className="p-4 md:px-8 md:py-6 lg:px-12 lg:py-8">
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-10 print:grid-cols-1">
-            <div className="order-2 lg:order-1 space-y-6 lg:col-span-2">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 lg:gap-10 print:grid-cols-1">
+            <div className="order-2 lg:order-1 flex flex-col gap-4 lg:gap-6 lg:col-span-2">
               <div>
-                <CardTitle className="text-2xl sm:text-3xl lg:text-4xl font-bold mb-3 leading-tight">
+                <h1 className="recipe-title mb-2 text-2xl leading-tight sm:text-3xl lg:mb-3 lg:text-4xl">
                   {recipe.title}
-                </CardTitle>
+                </h1>
 
-                <div className="flex flex-wrap items-center gap-3 header-meta-row">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <ChefHat className="h-4 w-4" />
-                    <span className="text-sm capitalize">
-                      {translateCategory(recipe.category as RecipeCategory)}
+                <div className="header-meta-row flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <ChefHat className="size-4" aria-hidden="true" />
+                    {translateCategory(recipe.category as RecipeCategory)}
+                  </span>
+                  {recipe.season && recipe.season !== RecipeSeason.YEAR_ROUND && (
+                    <span className="flex items-center gap-1.5">
+                      <Calendar className="size-4" aria-hidden="true" />
+                      {translateSeason(recipe.season)}
                     </span>
-                  </div>
-                  {recipe.season && (
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                      <Calendar className="h-4 w-4" />
-                      <span className="text-sm capitalize">
-                        {translateSeason(recipe.season as RecipeSeason)}
-                      </span>
-                    </div>
                   )}
-                </div>
-              </div>
-
-              {(onMarkAsEatenToday ||
-                onEdit ||
-                onDelete ||
-                additionalActionButtons ||
-                banner) && (
-                <div className="space-y-3 mt-6">
-                  {banner && (
-                    <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
-                      {banner}
-                    </div>
+                  {prepTime && prepTime !== totalTime && (
+                    <span className="flex items-center gap-1.5">
+                      <Slice className="size-4" aria-hidden="true" />
+                      {t("prepMinutes", { count: prepTime })}
+                    </span>
                   )}
-
-                  {onMarkAsEatenToday && onMarkAsEatenOnDate && (
-                    <div className="flex items-center">
-                      <MarkAsEatenSplitButton
-                        onMarkAsEatenToday={onMarkAsEatenToday}
-                        onMarkAsEatenOnDate={onMarkAsEatenOnDate}
-                        disabled={!!actionLoading}
-                      />
-                    </div>
+                  {totalTime && (
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="size-4" aria-hidden="true" />
+                      {t("totalMinutes", { count: totalTime })}
+                    </span>
                   )}
-
-                  {(onEdit || onDelete || additionalActionButtons) && (
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {onEdit && (
-                        <Button
-                          variant="outline"
-                          size="default"
-                          disabled={!!actionLoading}
-                          onClick={onEdit}
-                        >
-                          <Edit className="mr-2 h-4 w-4" />
-                          {t("editDetail")}
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => window.print()}
-                        title={t("printRecipe")}
-                        aria-label={t("printRecipe")}
-                      >
-                        <Printer className="h-4 w-4" />
-                      </Button>
-
-                      {additionalActionButtons}
-
-                      {onDelete && (
-                        <Button
-                          onClick={onDelete}
-                          disabled={!!actionLoading}
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive hover:text-destructive"
-                          title={t("deleteDetail")}
-                        >
-                          {actionLoading === "delete" ? (
-                            <span className="animate-spin">⏳</span>
-                          ) : (
-                            <Trash2 className="h-4 w-4" />
-                          )}
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-2 mt-6 print:mt-2">
-                {recipe.cuisine && (
-                  <Badge variant="secondary" className="text-sm px-3 py-2">
-                    <Tag className="mr-1 h-3 w-3" />
-                    {translateTag("cuisine", recipe.cuisine)}
-                  </Badge>
-                )}
-                {recipe.diet_types?.map((dietType) => (
-                  <Badge
-                    key={dietType}
-                    variant="secondary"
-                    className="text-sm px-3 py-2"
-                  >
-                    <Tag className="mr-1 h-3 w-3" />
-                    {translateTag("dietType", dietType)}
-                  </Badge>
-                ))}
-                {recipe.cooking_methods?.map((method) => (
-                  <Badge
-                    key={method}
-                    variant="secondary"
-                    className="text-sm px-3 py-2"
-                  >
-                    <Tag className="mr-1 h-3 w-3" />
-                    {translateTag("cookingMethod", method)}
-                  </Badge>
-                ))}
-                {recipe.dish_types?.map((dishType) => (
-                  <Badge
-                    key={dishType}
-                    variant="secondary"
-                    className="text-sm px-3 py-2"
-                  >
-                    <Tag className="mr-1 h-3 w-3" />
-                    {translateTag("dishType", dishType)}
-                  </Badge>
-                ))}
-                {recipe.proteins?.map((protein) => (
-                  <Badge
-                    key={protein}
-                    variant="secondary"
-                    className="text-sm px-3 py-2"
-                  >
-                    <Tag className="mr-1 h-3 w-3" />
-                    {translateTag("protein", protein)}
-                  </Badge>
-                ))}
-                {recipe.occasions?.map((occasion) => (
-                  <Badge
-                    key={occasion}
-                    variant="secondary"
-                    className="text-sm px-3 py-2"
-                  >
-                    <Tag className="mr-1 h-3 w-3" />
-                    {translateTag("occasion", occasion)}
-                  </Badge>
-                ))}
-                {recipe.characteristics?.map((characteristic) => (
-                  <Badge
-                    key={characteristic}
-                    variant="secondary"
-                    className="text-sm px-3 py-2"
-                  >
-                    <Tag className="mr-1 h-3 w-3" />
-                    {translateTag("characteristic", characteristic)}
-                  </Badge>
-                ))}
-              </div>
-
-              {(hasTimeMeta || referenceText || pairingWineText || hasUtensils) && (
-                <div className="metadata-block mt-6 print:mt-2 text-sm print:text-sm leading-relaxed flex flex-col gap-3 print:gap-2">
-                  {hasTimeMeta && (
-                    <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
-                      {typeof recipe.prep_time === "number" ? (
-                        <div className="flex items-center gap-2">
-                          <Slice className="h-4 w-4 text-primary" />
-                          <span className="text-foreground">{`${recipe.prep_time} ${t(
-                            "minutesShort"
-                          )}. ${t("prepTimeLabel").toLowerCase()}`}</span>
-                        </div>
-                      ) : null}
-                      {typeof recipe.total_time === "number" ? (
-                        <div className="flex items-center gap-2">
-                          <Clock className="h-4 w-4 text-primary" />
-                          <span className="text-foreground">
-                            {(() => {
-                              const waitingTime =
-                                typeof recipe.prep_time === "number"
-                                  ? recipe.total_time - recipe.prep_time
-                                  : recipe.total_time;
-                              if (
-                                typeof waitingTime === "number" &&
-                                waitingTime > 0 &&
-                                typeof recipe.prep_time === "number"
-                              ) {
-                                return `${waitingTime} ${t(
-                                  "minutesShort"
-                                )}. ${t("totalTimeLabel").toLowerCase()}`;
-                              }
-                              return `${recipe.total_time} ${t(
-                                "minutesShort"
-                              )}. ${t("totalTimeLabel").toLowerCase()}`;
-                            })()}
-                          </span>
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
-
-                  {referenceText && (
-                    <div className="flex items-start gap-2 text-muted-foreground">
-                      <Link2 className="h-4 w-4 mt-0.5" />
-                      {referenceIsLink ? (
-                        <a
-                          href={referenceText}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-foreground underline-offset-4 hover:underline break-words"
-                        >
-                          {referenceText}
-                        </a>
-                      ) : (
-                        <span className="text-foreground break-words">
-                          {referenceText}
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  {pairingWineText && (
-                    <div className="flex items-center gap-2 text-muted-foreground">
-                      <Wine className="h-4 w-4" />
-                      <span className="text-foreground">{pairingWineText}</span>
-                    </div>
-                  )}
-
-                  {hasUtensils && (
-                    <div className="flex flex-col gap-2 text-left text-muted-foreground">
-                      <div className="flex items-center gap-2">
-                        <Utensils className="h-4 w-4" />
-                        <span className="text-foreground font-medium">
-                          {t("utensilsLabel")}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-2 text-sm">
-                        {utensils.map((item) => (
-                          <Badge
-                            key={item}
-                            variant="secondary"
-                            className="text-xs px-3 py-1"
-                          >
-                            {item}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 text-sm mt-8">
-                <div className="flex items-center gap-2">
-                  <CalendarDays className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-muted-foreground">
-                    {t("createdDetail")}:
-                  </span>
-                  <span className="font-medium">
-                    {formatDateWithFallback(recipe.created_at, t("never"))}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-muted-foreground">
-                    {t("lastEatenDetail")}:
-                  </span>
                   <span
-                    className={`font-medium transition-colors duration-2000 ${
-                      lastEatenRecentlyUpdated ? "text-green-600" : ""
+                    aria-live="polite"
+                    className={`flex items-center gap-1.5 transition-colors duration-1000 print:hidden ${
+                      lastEatenRecentlyUpdated ? "font-medium text-primary" : ""
                     }`}
                   >
-                    {formatDateWithFallback(recipe.last_eaten, t("never"))}
+                    <Utensils className="size-4" aria-hidden="true" />
+                    {recipe.last_eaten
+                      ? t("eatenOnDate", {
+                          date: formatDateWithFallback(recipe.last_eaten, ""),
+                        })
+                      : t("neverEaten")}
                   </span>
                 </div>
               </div>
+
+              {banner && (
+                <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+                  {banner}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 print:hidden">
+                {onMarkAsEatenToday && onMarkAsEatenOnDate && (
+                  <MarkAsEatenSplitButton
+                    onMarkAsEatenToday={onMarkAsEatenToday}
+                    onMarkAsEatenOnDate={onMarkAsEatenOnDate}
+                    disabled={!!actionLoading}
+                  />
+                )}
+                {onEdit && (
+                  <Button
+                    variant="outline"
+                    className="h-10 max-sm:w-10 max-sm:px-0"
+                    disabled={!!actionLoading}
+                    onClick={onEdit}
+                    aria-label={t("editDetail")}
+                  >
+                    <Edit aria-hidden="true" />
+                    <span className="hidden sm:inline">{t("editDetail")}</span>
+                  </Button>
+                )}
+                {additionalActionButtons}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="size-10"
+                      disabled={!!actionLoading}
+                      aria-label={t("moreActions")}
+                    >
+                      {actionLoading === "delete" ? (
+                        <Loader2 className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Ellipsis aria-hidden="true" />
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem onSelect={() => window.print()}>
+                      <Printer aria-hidden="true" />
+                      {t("printRecipe")}
+                    </DropdownMenuItem>
+                    {onDelete && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onSelect={onDelete}
+                        >
+                          <Trash2 aria-hidden="true" />
+                          {t("deleteDetail")}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+              {tags.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5 print:mt-2">
+                  {tags.map((tag) => (
+                    <li key={tag} className="mb-0">
+                      <Badge variant="secondary" className="font-normal">
+                        {tag}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {utensils.length > 0 && (
+                <p className="text-sm leading-relaxed">
+                  <span className="text-muted-foreground">
+                    {t("utensilsLabel")}:
+                  </span>{" "}
+                  {utensils.join(", ")}
+                </p>
+              )}
+
+              {/* On a phone these details follow the instructions */}
+              <div className="hidden lg:block print:block">{details}</div>
             </div>
 
-            <div className="order-1 lg:order-2 lg:col-span-3">
+            <div className="order-1 lg:order-2 lg:col-span-3 max-lg:-mx-4 max-lg:-mt-4 md:max-lg:-mx-8 md:max-lg:-mt-6 print:m-0">
               {renderImage}
             </div>
           </div>
@@ -746,8 +722,9 @@ export function RecipeDetailView({
         </CardContent>
       </Card>
 
-      <Card className="print:shadow-none print:border">
+      <Card className="max-lg:py-2 print:shadow-none print:border">
         <CardContent className="p-4 md:px-8 md:py-6 lg:px-12 lg:py-8">
+          <CookModeSwitch cookMode={cookMode} />
           <div
             className={`grid grid-cols-1 lg:grid-cols-7 gap-6 print:grid-cols-1 ${
               hasSections ? "print:hidden" : ""
@@ -784,13 +761,21 @@ export function RecipeDetailView({
                           <div className="h-px w-full bg-muted" />
                         </div>
                       ) : null}
-                      {renderIngredientList(section.ingredients, selectionMode)}
+                      {renderIngredientList(
+                        section.ingredients,
+                        selectionMode,
+                        `section-${index}`
+                      )}
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="space-y-1">
-                  {renderIngredientList(displayRecipe.ingredients, selectionMode)}
+                  {renderIngredientList(
+                    displayRecipe.ingredients,
+                    selectionMode,
+                    "recipe"
+                  )}
                 </div>
               )}
 
@@ -854,13 +839,16 @@ export function RecipeDetailView({
                       ) : (
                         <div className="h-[1px] w-full bg-muted" />
                       )}
-                      {renderInstructionsContent(section.instructions || "")}
+                      {renderInstructionsContent(
+                        section.instructions || "",
+                        `section-${index}`
+                      )}
                     </div>
                   ))}
                 </div>
               ) : (
                 <>
-                  {renderInstructionsContent(recipe.description)}
+                  {renderInstructionsContent(recipe.description, "recipe")}
 
                   {processedInstructions.descriptiveText && (
                     <div className="bg-muted/50 border rounded-lg p-4 space-y-3">
@@ -883,11 +871,18 @@ export function RecipeDetailView({
         </CardContent>
       </Card>
 
+      <Card className="mt-4 py-4 sm:mt-8 lg:hidden print:hidden">
+        <CardContent className="px-4 md:px-8">
+          <h2 className="mb-3 text-lg font-semibold">{t("detailsLabel")}</h2>
+          {details}
+        </CardContent>
+      </Card>
+
       {(notesText || tNutrition) && (
-        <div className="mt-8 grid gap-6 items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+        <div className="mt-4 grid gap-4 items-start sm:mt-8 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
           {notesText && (
-            <Card className="self-start print:hidden">
-              <CardContent className="px-4 py-6 md:px-8 md:py-8 lg:px-10">
+            <Card className="self-start max-md:py-4 print:hidden">
+              <CardContent className="px-4 md:px-8 md:py-4 lg:px-10">
                 <div className="flex items-start gap-3">
                   <NotebookText className="h-5 w-5 text-muted-foreground mt-0.5" />
                   <div className="space-y-2">
@@ -902,8 +897,8 @@ export function RecipeDetailView({
           )}
 
           {tNutrition && (
-            <Card className="print:hidden overflow-hidden">
-              <CardContent className="px-4 py-6 md:px-8 md:py-8 lg:px-10 space-y-6">
+            <Card className="overflow-hidden max-md:py-4 print:hidden">
+              <CardContent className="px-4 md:px-8 md:py-4 lg:px-10 space-y-6">
                 <div className="w-full space-y-6">
                   <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-start md:justify-between">
                     <div className="max-w-2xl space-y-2">
@@ -956,7 +951,7 @@ export function RecipeDetailView({
                     </div>
                   </div>
 
-                  <Separator />
+                  {nutrition && <Separator />}
 
                   {showAnyNutritionAlert && (
                     <div className="space-y-4">
@@ -1107,20 +1102,13 @@ export function RecipeDetailView({
                         )}
                       </div>
                     </div>
-                  ) : (
-                    <div className="flex flex-col items-start gap-3 rounded-md border border-dashed border-border/50 bg-muted/20 p-6 text-sm text-muted-foreground">
-                      <p>{tNutrition("emptyState")}</p>
-                      {onEdit && (
-                        <Button variant="outline" size="sm" onClick={onEdit}>
-                          {t("editDetail")}
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                  ) : null}
 
-                  <p className="text-xs leading-relaxed text-muted-foreground lg:col-span-2">
-                    {tNutrition("disclaimer")}
-                  </p>
+                  {nutrition && (
+                    <p className="text-xs leading-relaxed text-muted-foreground lg:col-span-2">
+                      {tNutrition("disclaimer")}
+                    </p>
+                  )}
                 </div>
               </CardContent>
             </Card>

@@ -83,6 +83,7 @@ export function ServingSizeSelector({
                 variant="ghost"
                 size="sm"
                 onClick={decrementServing}
+                aria-label={t("decrease")}
                 disabled={disabled || currentServings <= 1}
                 className="h-6 w-6 p-0 rounded-r-none border-r hover:bg-muted"
               >
@@ -96,6 +97,7 @@ export function ServingSizeSelector({
                 variant="ghost"
                 size="sm"
                 onClick={incrementServing}
+                aria-label={t("increase")}
                 disabled={disabled || currentServings >= 24}
                 className="h-6 w-6 p-0 rounded-l-none border-l hover:bg-muted"
               >

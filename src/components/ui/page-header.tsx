@@ -72,7 +72,11 @@ export function PageHeader({
             </BreadcrumbPage>
           ) : (
             <BreadcrumbLink asChild>
-              <Link href={item.href!} className="flex items-center gap-1">
+              <Link
+                href={item.href!}
+                className="flex items-center gap-1"
+                aria-label={item.label ? undefined : t("home")}
+              >
                 {Icon && <Icon className="h-4 w-4" />}
                 {item.label && <span>{item.label}</span>}
               </Link>

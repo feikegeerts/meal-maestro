@@ -29,9 +29,9 @@ export function MarkAsEatenSplitButton({
         onClick={onMarkAsEatenToday}
         disabled={disabled}
         variant="default"
-        className="rounded-r-none border-r-0"
+        className="h-10 rounded-r-none border-r-0 max-sm:px-2.5!"
       >
-        <Utensils className="mr-2 h-4 w-4" />
+        <Utensils aria-hidden="true" />
         {t("markAsEatenDetail")}
       </Button>
 
@@ -42,10 +42,11 @@ export function MarkAsEatenSplitButton({
           <Button
             variant="default"
             size="default"
-            className="px-2 rounded-l-none border-l border-primary-foreground/20"
+            className="h-10 rounded-l-none border-l border-primary-foreground/20 px-2"
             disabled={disabled}
+            aria-label={t("markAsEatenOnDate")}
           >
-            <ChevronDown className="h-4 w-4" />
+            <ChevronDown aria-hidden="true" />
           </Button>
         }
       />
