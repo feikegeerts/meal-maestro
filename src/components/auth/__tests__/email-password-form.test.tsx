@@ -20,8 +20,8 @@ vi.mock("sonner", () => ({
   toast: toastMocks,
 }));
 
-vi.mock("next/link", () => ({
-  default: ({ children, ...props }: { children: ReactNode; href: string }) => (
+vi.mock("@/app/i18n/routing", () => ({
+  Link: ({ children, ...props }: { children: ReactNode; href: string }) => (
     <a {...props}>{children}</a>
   ),
 }));

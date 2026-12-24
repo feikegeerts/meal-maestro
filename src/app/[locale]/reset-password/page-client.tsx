@@ -2,14 +2,13 @@
 
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { useRouter } from "@/app/i18n/routing";
+import { Link, useRouter } from "@/app/i18n/routing";
 import { authClient } from "@/lib/auth/client";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, CheckCircle, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
-import Link from "next/link";
 import { PageWrapper } from "@/components/ui/page-wrapper";
 import { PageLoading } from "@/components/ui/page-loading";
 

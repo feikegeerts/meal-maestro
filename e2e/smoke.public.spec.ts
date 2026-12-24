@@ -21,6 +21,21 @@ test("homepage heading fades in", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test("password pages are linked within the current language", async ({ page }) => {
+  // A link without the locale redirects, and prefetching a redirect never settles.
+  await page.goto("/nl/login");
+  await expect(
+    page.getByRole("link", { name: "Wachtwoord vergeten?" }),
+  ).toHaveAttribute("href", "/nl/forgot-password");
+
+  for (const path of ["/nl/forgot-password", "/nl/reset-password"]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole("main").locator('a[href$="/login"]').first(),
+    ).toHaveAttribute("href", "/nl/login");
+  }
+});
+
 test("recipes page sends signed-out visitors to login", async ({ page }) => {
   await page.goto("/nl/recipes");
 
