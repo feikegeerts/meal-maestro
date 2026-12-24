@@ -1,101 +1,118 @@
 "use client";
 
-import { ReactNode } from "react";
-import { Recipe, RecipeInput } from "@/types/recipe";
+import { useState, type ReactNode } from "react";
+import { MessageSquare, NotebookPen } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { ChatInterface } from "@/components/chat/chat-interface";
-import { GRID_CONFIG, SPACING_CONFIG } from "../config/form-constants";
 import type { ConversationStore } from "@/lib/conversation-store";
+import { cn } from "@/lib/utils";
+import type { Recipe, RecipeInput } from "@/types/recipe";
 
 interface FormLayoutRendererProps {
-  layoutMode: "single-column" | "two-column";
   includeChat: boolean;
   recipe: Recipe;
   memoizedFormState: RecipeInput;
   onAIRecipeUpdate: (aiRecipeData: unknown) => void;
-  children: ReactNode;
-  leftColumnSections?: ReactNode;
-  rightColumnSections?: ReactNode;
-  actionButtons?: ReactNode;
+  mainSections: ReactNode;
+  extraSections: ReactNode;
+  actionBar: ReactNode;
   conversationId?: string;
   conversationStore?: ConversationStore;
   conversationGreetingContext?: string;
   enableChatReset?: boolean;
 }
 
+type Tab = "chat" | "form";
+
+/**
+ * With the assistant: chat and form side by side, or as two tabs when there is
+ * no room. Without it: the form in two columns.
+ */
 export function FormLayoutRenderer({
-  layoutMode,
   includeChat,
   recipe,
   memoizedFormState,
   onAIRecipeUpdate,
-  children,
-  leftColumnSections,
-  rightColumnSections,
-  actionButtons,
+  mainSections,
+  extraSections,
+  actionBar,
   conversationId,
   conversationStore,
   conversationGreetingContext,
   enableChatReset = false,
 }: FormLayoutRendererProps) {
-  if (layoutMode === "single-column") {
+  const t = useTranslations("recipeForm");
+  const [tab, setTab] = useState<Tab>("chat");
+
+  if (!includeChat) {
     return (
-      <div
-        className={`${SPACING_CONFIG.CARD_SPACING} ${
-          !includeChat && leftColumnSections && rightColumnSections
-            ? ""
-            : "max-w-6xl mx-auto"
-        }`}
-      >
-        {includeChat && (
-          <div className="mb-6">
-            <ChatInterface
-              selectedRecipe={recipe}
-              onRecipeGenerated={onAIRecipeUpdate}
-              currentFormState={memoizedFormState}
-              conversationId={conversationId}
-              conversationStore={conversationStore}
-              greetingContext={conversationGreetingContext}
-              enableManualReset={enableChatReset}
-            />
-          </div>
-        )}
-        {/* If no chat interface, create a two-column form layout */}
-        {!includeChat && leftColumnSections && rightColumnSections ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <div className="space-y-6">{leftColumnSections}</div>
-            <div className="space-y-6">
-              {rightColumnSections}
-              {actionButtons && (
-                <div className="lg:hidden">{actionButtons}</div>
-              )}
-            </div>
-            {actionButtons && (
-              <div className="hidden lg:block lg:col-span-2 lg:mt-6">
-                {actionButtons}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-6xl">
-            <div className="lg:col-span-1 space-y-6">{children}</div>
-          </div>
-        )}
+      <div className="space-y-4 sm:space-y-6">
+        <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-2 lg:gap-8">
+          <div className="min-w-0 space-y-4 sm:space-y-6">{mainSections}</div>
+          <div className="min-w-0 space-y-4 sm:space-y-6">{extraSections}</div>
+        </div>
+        {actionBar}
       </div>
     );
   }
 
+  const handleRecipeGenerated = (aiRecipeData: unknown) => {
+    onAIRecipeUpdate(aiRecipeData);
+    // On a phone the form is on the other tab, so show what happened
+    if (window.matchMedia?.("(max-width: 1023px)").matches) {
+      setTab("form");
+      window.scrollTo({ top: 0 });
+      toast.success(t("filledByAssistant"));
+    }
+  };
+
+  const tabs = [
+    { id: "chat", label: t("tabAssistant"), icon: MessageSquare },
+    { id: "form", label: t("tabForm"), icon: NotebookPen },
+  ] as const;
+
   return (
-    <div
-      className={`${SPACING_CONFIG.CARD_SPACING} ${SPACING_CONFIG.DESKTOP_SPACING} ${GRID_CONFIG.DESKTOP_LAYOUT}`}
-    >
-      {includeChat && (
-        <div className={GRID_CONFIG.CHAT_COLUMNS}>
-          <div className="lg:sticky lg:top-6 lg:self-start">
+    <div>
+      <div
+        role="group"
+        aria-label={t("entryMethod")}
+        className="mb-4 grid grid-cols-2 gap-1 rounded-xl border bg-card p-1 lg:hidden"
+      >
+        {tabs.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            data-slot="entry-method"
+            aria-pressed={tab === id}
+            onClick={() => setTab(id)}
+            className={cn(
+              "flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/60",
+              tab === id
+                ? "bg-primary/15 text-primary"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Icon className="size-4" aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Both stay mounted, so switching never loses a message or an edit */}
+      <div className="lg:grid lg:grid-cols-12 lg:gap-8">
+        <div
+          className={cn(
+            "min-w-0 lg:col-span-5",
+            tab !== "chat" && "max-lg:hidden"
+          )}
+        >
+          <div className="lg:sticky lg:top-6">
             <ChatInterface
               selectedRecipe={recipe}
-              onRecipeGenerated={onAIRecipeUpdate}
+              onRecipeGenerated={handleRecipeGenerated}
               currentFormState={memoizedFormState}
-              isDesktopSidebar={true}
+              isDesktopSidebar
               conversationId={conversationId}
               conversationStore={conversationStore}
               greetingContext={conversationGreetingContext}
@@ -103,14 +120,16 @@ export function FormLayoutRenderer({
             />
           </div>
         </div>
-      )}
-
-      <div
-        className={`${SPACING_CONFIG.CARD_SPACING} lg:!mt-0 ${
-          includeChat ? GRID_CONFIG.FORM_COLUMNS : GRID_CONFIG.FORM_FULL_COLUMNS
-        }`}
-      >
-        {children}
+        <div
+          className={cn(
+            "min-w-0 space-y-4 sm:space-y-6 lg:col-span-7",
+            tab !== "form" && "max-lg:hidden"
+          )}
+        >
+          {mainSections}
+          {extraSections}
+          {actionBar}
+        </div>
       </div>
     </div>
   );

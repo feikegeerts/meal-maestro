@@ -59,15 +59,21 @@ export function SectionsSection({
   return (
     <div className="space-y-4">
       {sections.map((section, index) => (
-        <Card key={section.id}>
-          <CardContent className="space-y-4">
+        <Card key={section.id} className="max-sm:py-4">
+          <CardContent className="space-y-4 max-sm:px-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 space-y-2">
-                <label className="text-sm font-medium leading-none">
+                <label
+                  htmlFor={`${section.id}-title`}
+                  className="text-sm font-medium leading-none"
+                >
                   {t("sectionTitle")}{" "}
                   {sections.length > 1 ? `#${index + 1}` : ""}
                 </label>
                 <Input
+                  id={`${section.id}-title`}
+                  data-required
+                  className="h-11"
                   value={section.title}
                   onChange={(e) =>
                     handleTitleChange(section.id, e.target.value)
@@ -83,7 +89,7 @@ export function SectionsSection({
                   size="icon"
                   onClick={() => handleRemoveSection(section.id)}
                   disabled={disabled}
-                  className="mt-8"
+                  className="mt-[1.375rem] size-11"
                 >
                   <Trash2 className="h-4 w-4" />
                   <span className="sr-only">{t("removeSection")}</span>
@@ -105,16 +111,21 @@ export function SectionsSection({
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium leading-none">
+              <label
+                htmlFor={`${section.id}-instructions`}
+                className="text-sm font-medium leading-none"
+              >
                 {t("sectionInstructions")}
               </label>
               <Textarea
+                id={`${section.id}-instructions`}
+                data-required
                 value={section.instructions}
                 onChange={(e) =>
                   handleInstructionsChange(section.id, e.target.value)
                 }
                 placeholder={t("sectionInstructionsPlaceholder")}
-                className="min-h-[120px]"
+                className="min-h-[120px] md:text-base"
                 disabled={disabled}
               />
             </div>

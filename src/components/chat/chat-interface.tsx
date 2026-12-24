@@ -16,6 +16,9 @@ import { ChatMessage } from "./chat-message";
 import { ImageUploadButton } from "./image-upload-button";
 import { ImagePreview } from "./image-preview";
 import {
+  Camera,
+  Lightbulb,
+  Link2,
   Send,
   Loader2,
   ChevronDown,
@@ -23,6 +26,7 @@ import {
   MessageSquare,
   Settings,
   RotateCcw,
+  type LucideIcon,
 } from "lucide-react";
 import { Recipe } from "@/types/recipe";
 import { useTranslations, useLocale } from "next-intl";
@@ -154,6 +158,7 @@ export function ChatInterface({
   const [isDragging, setIsDragging] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const starterFileRef = useRef<HTMLInputElement>(null);
   const previousStoreRef = useRef<ConversationStore | undefined>(undefined);
   const previousConversationIdRef = useRef<string | undefined>(undefined);
   const metadataRef = useRef<Record<string, unknown>>({});
@@ -702,8 +707,15 @@ export function ChatInterface({
     }
   };
 
+  // Only the greeting so far: show what the assistant can start from
+  const showStarters =
+    greetingContext === "recipe-builder" &&
+    messages.length === 1 &&
+    !selectedImage &&
+    !isLoading;
+
   return (
-    <Card className="w-full shadow-lg gap-2">
+    <Card className="w-full gap-2 shadow-lg max-sm:pt-4 max-sm:pb-2">
       <CardHeader
         className={`${!isDesktopSidebar ? "cursor-pointer" : ""} pb-3`}
         onClick={() => {
@@ -793,6 +805,40 @@ export function ChatInterface({
                   imageUrl={message.imageUrl}
                 />
               ))}
+              {showStarters && (
+                <div className="flex flex-wrap gap-2 pl-11">
+                  <StarterButton
+                    icon={Link2}
+                    label={t("starters.link")}
+                    onClick={() => textareaRef.current?.focus()}
+                  />
+                  <StarterButton
+                    icon={Camera}
+                    label={t("starters.photo")}
+                    onClick={() => starterFileRef.current?.click()}
+                  />
+                  <StarterButton
+                    icon={Lightbulb}
+                    label={t("starters.idea")}
+                    onClick={() => {
+                      setInputMessage(t("starters.ideaPrompt"));
+                      textareaRef.current?.focus();
+                    }}
+                  />
+                  <input
+                    ref={starterFileRef}
+                    type="file"
+                    accept="image/*"
+                    aria-label={t("starters.photo")}
+                    className="hidden"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) handleImageSelect(file);
+                    }}
+                  />
+                </div>
+              )}
               {isLoading && (
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -895,6 +941,7 @@ export function ChatInterface({
                   variant="icon"
                 />
                 <Button
+                  aria-label={t("send")}
                   onClick={sendMessage}
                   disabled={
                     (!inputMessage.trim() && !selectedImage) ||
@@ -916,5 +963,27 @@ export function ChatInterface({
         </>
       )}
     </Card>
+  );
+}
+
+function StarterButton({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="h-10 rounded-full"
+      onClick={onClick}
+    >
+      <Icon className="text-primary" aria-hidden="true" />
+      {label}
+    </Button>
   );
 }

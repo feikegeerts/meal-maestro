@@ -19,9 +19,9 @@ export function IngredientsSection({
   const t = useTranslations("recipeForm");
 
   return (
-    <Card>
-      <CardContent>
-        <h3 className="text-lg font-semibold mb-3">{t("ingredients")}</h3>
+    <Card className="max-sm:py-4">
+      <CardContent className="max-sm:px-4">
+        <h2 className="mb-3 text-lg font-semibold">{t("ingredients")}</h2>
         <StructuredIngredientInput
           key="ingredients-input"
           ingredients={ingredients}

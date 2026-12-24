@@ -9,6 +9,7 @@ import {
 } from "@/types/recipe";
 
 const toastError = vi.hoisted(() => vi.fn());
+const aiRecipe = vi.hoisted(() => ({ current: {} as unknown }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 vi.mock("@/components/recipe-edit/components/basic-information-section", () => ({
@@ -64,10 +65,23 @@ vi.mock("@/components/recipe-edit/components/nutrition-section", () => ({
 
 vi.mock("@/components/recipe-edit/components/form-layout-renderer", () => ({
   FormLayoutRenderer: ({
-    children,
+    mainSections,
+    extraSections,
+    actionBar,
+    onAIRecipeUpdate,
   }: {
-    children: ReactNode;
-  }) => <div>{children}</div>,
+    mainSections: ReactNode;
+    extraSections: ReactNode;
+    actionBar: ReactNode;
+    onAIRecipeUpdate: (data: unknown) => void;
+  }) => (
+    <div>
+      <button onClick={() => onAIRecipeUpdate(aiRecipe.current)}>ai</button>
+      {mainSections}
+      {extraSections}
+      {actionBar}
+    </div>
+  ),
 }));
 
 const baseRecipe: Recipe = {
@@ -100,7 +114,6 @@ describe("RecipeEditForm", () => {
       <RecipeEditForm
         recipe={{ ...baseRecipe, title: "" }}
         onSave={handleSave}
-        standalone
       />
     );
 
@@ -112,11 +125,65 @@ describe("RecipeEditForm", () => {
 
     expect(handleSave).not.toHaveBeenCalled();
     expect(await screen.findByText(/titleMissing/)).toBeInTheDocument();
+
+    // The message goes away as soon as the field is filled in
+    fireEvent.change(screen.getByTestId("title-input"), {
+      target: { value: "Soup" },
+    });
+    expect(screen.queryByText(/titleMissing/)).not.toBeInTheDocument();
+  });
+
+  it("does not let an unused ingredient row block saving", async () => {
+    const handleSave = vi.fn().mockResolvedValue(undefined);
+    const blank = { id: "ing-2", name: " ", amount: null, unit: "g" };
+    render(
+      <RecipeEditForm
+        recipe={{
+          ...baseRecipe,
+          ingredients: [...baseRecipe.ingredients, blank],
+        }}
+        onSave={handleSave}
+      />
+    );
+
+    fireEvent.click(screen.getByText("saveChanges"));
+
+    await waitFor(() => expect(handleSave).toHaveBeenCalledTimes(1));
+    expect(handleSave.mock.calls[0][0].ingredients).toEqual(
+      baseRecipe.ingredients
+    );
+  });
+
+  it("edits the sections that the assistant filled in", async () => {
+    const handleSave = vi.fn().mockResolvedValue(undefined);
+    aiRecipe.current = {
+      title: "Lasagne",
+      sections: [
+        {
+          title: "Sauce",
+          instructions: "Simmer",
+          ingredients: [{ name: "tomato", amount: 4 }],
+        },
+      ],
+    };
+    render(<RecipeEditForm recipe={baseRecipe} onSave={handleSave} />);
+    expect(screen.getByText("IngredientsSection")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("ai"));
+    expect(screen.getByText("SectionsSection")).toBeInTheDocument();
+    expect(screen.queryByText("IngredientsSection")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("saveChanges"));
+    await waitFor(() => expect(handleSave).toHaveBeenCalledTimes(1));
+    expect(handleSave.mock.calls[0][0]).toMatchObject({
+      title: "Lasagne",
+      sections: [{ title: "Sauce" }],
+    });
   });
 
   it("toggles between ingredients and sections modes", () => {
     render(
-      <RecipeEditForm recipe={baseRecipe} onSave={vi.fn()} standalone />
+      <RecipeEditForm recipe={baseRecipe} onSave={vi.fn()} />
     );
 
     expect(screen.getByText("IngredientsSection")).toBeInTheDocument();
@@ -133,7 +200,6 @@ describe("RecipeEditForm", () => {
         recipe={baseRecipe}
         onSave={vi.fn()}
         onDirtyChange={onDirtyChange}
-        standalone
       />
     );
     const title = screen.getByTestId("title-input");
@@ -152,7 +218,6 @@ describe("RecipeEditForm", () => {
       <RecipeEditForm
         recipe={baseRecipe}
         onSave={vi.fn().mockRejectedValue(new Error("offline"))}
-        standalone
       />
     );
 

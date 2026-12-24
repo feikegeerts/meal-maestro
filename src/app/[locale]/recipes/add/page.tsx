@@ -11,7 +11,10 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Recipe, RecipeInput, RecipeCategory, RecipeSeason } from "@/types/recipe";
 import { RecipeEditForm } from "@/components/recipe-edit-form";
 import { useUnsavedChangesGuard } from "@/components/recipe-edit/hooks/use-unsaved-changes-guard";
+import { RecipePhotoField } from "@/components/recipe-edit/components/recipe-photo-field";
 import { recipeService } from "@/lib/recipe-service";
+import { uploadRecipeImage } from "@/lib/recipe-image-client";
+import { toast } from "sonner";
 import { useTranslations, useLocale } from 'next-intl';
 import { createConversationStore, SHARED_BUILDER_CONVERSATION_ID } from "@/lib/conversation-store";
 
@@ -53,6 +56,12 @@ export default function AddRecipePage() {
   );
   const conversationId = SHARED_BUILDER_CONVERSATION_ID;
   const { setDirty, confirmDiscard } = useUnsavedChangesGuard();
+  const [formDirty, setFormDirty] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+
+  useEffect(() => {
+    setDirty(formDirty || photo !== null);
+  }, [formDirty, photo, setDirty]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -84,6 +93,17 @@ export default function AddRecipePage() {
       };
 
       const { recipe: newRecipe } = await recipeService.createRecipe(createData);
+      if (photo) {
+        try {
+          await uploadRecipeImage(newRecipe.id, photo);
+        } catch (error) {
+          // The recipe itself is saved, and its page offers to add a photo
+          console.error("Failed to upload photo:", error);
+          toast.error(t("imageUpload.uploadFailed"), {
+            description: t("imageUpload.uploadFailedAfterSave"),
+          });
+        }
+      }
       queryClient.invalidateQueries({ queryKey: recipeKeys.all });
       setDirty(false);
 
@@ -114,27 +134,30 @@ export default function AddRecipePage() {
     <PageWrapper>
       <PageHeader
         title={t('addNewRecipe')}
-        subtitle={t('createNewRecipe')}
         backButtonText={t('backToRecipes')}
         onBackClick={handleCancel}
-        className="mb-6"
+        className="mb-4 sm:mb-6"
       />
 
-      {/* Two-column layout for desktop, single column for mobile */}
       <RecipeEditForm
         recipe={initialRecipe}
         onSave={handleSave}
         loading={loading}
         includeChat={true}
-        standalone={true}
         onCancel={handleCancel}
-        onDirtyChange={setDirty}
-        layoutMode="two-column"
+        onDirtyChange={setFormDirty}
         conversationId={conversationId}
         conversationStore={conversationStore}
         conversationGreetingContext="recipe-builder"
         showNutrition={false}
         enableChatReset
+        photoField={
+          <RecipePhotoField
+            photo={photo}
+            onPhotoChange={setPhoto}
+            disabled={loading}
+          />
+        }
       />
     </PageWrapper>
   );

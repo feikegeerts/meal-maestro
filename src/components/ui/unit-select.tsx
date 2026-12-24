@@ -28,6 +28,7 @@ interface UnitSelectProps {
   disabled?: boolean;
   placeholder?: string;
   className?: string;
+  "aria-label"?: string;
 }
 
 export function UnitSelect({
@@ -36,6 +37,7 @@ export function UnitSelect({
   disabled = false,
   placeholder = "-",
   className,
+  "aria-label": ariaLabel,
 }: UnitSelectProps) {
   const t = useTranslations("unitSelect");
   const tUnits = useTranslations("units");
@@ -91,7 +93,7 @@ export function UnitSelect({
 
     return (
       <Select value={value || "none"} onValueChange={() => {}} disabled={true}>
-        <SelectTrigger className={className}>
+        <SelectTrigger className={className} aria-label={ariaLabel}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
@@ -118,7 +120,7 @@ export function UnitSelect({
         onValueChange={handleValueChange}
         disabled={disabled}
       >
-        <SelectTrigger className={className}>
+        <SelectTrigger className={className} aria-label={ariaLabel}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>

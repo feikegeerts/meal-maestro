@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, useRef, useMemo, useCallback, useEffect } from "react";
+import {
+  useState,
+  useRef,
+  useMemo,
+  useCallback,
+  useEffect,
+  type ReactNode,
+} from "react";
 import {
   Recipe,
   RecipeInput,
@@ -10,11 +17,7 @@ import {
   RecipeSection,
 } from "@/types/recipe";
 import { validateRecipeInput } from "@/lib/recipe-utils";
-import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { SheetClose } from "@/components/ui/sheet";
 import { useTranslations } from "next-intl";
-import { AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import type { ConversationStore } from "@/lib/conversation-store";
@@ -27,22 +30,27 @@ import { MetadataSection } from "./recipe-edit/components/metadata-section";
 import { CategorizedTagSelector } from "./recipe-edit/components/categorized-tag-selector";
 import { FormLayoutRenderer } from "./recipe-edit/components/form-layout-renderer";
 import { NutritionSection } from "./recipe-edit/components/nutrition-section";
-import { Checkbox } from "@/components/ui/checkbox";
+import { SectionsToggle } from "./recipe-edit/components/sections-toggle";
+import { FormActionBar } from "./recipe-edit/components/form-action-bar";
+import {
+  describeFormErrors,
+  prepareForSaving,
+} from "./recipe-edit/services/form-errors";
 
 interface RecipeEditFormProps {
   recipe: Recipe;
   onSave: (recipeData: Partial<RecipeInput>) => Promise<void>;
   loading?: boolean;
   includeChat?: boolean;
-  standalone?: boolean;
   onCancel?: () => void;
   onDirtyChange?: (isDirty: boolean) => void;
-  layoutMode?: "single-column" | "two-column";
   conversationId?: string;
   conversationStore?: ConversationStore;
   conversationGreetingContext?: string;
   showNutrition?: boolean;
   enableChatReset?: boolean;
+  /** Shown above the title, for picking a photo with a new recipe. */
+  photoField?: ReactNode;
 }
 
 // Nutrition is left out because the API stores it as soon as it is estimated
@@ -54,15 +62,14 @@ export function RecipeEditForm({
   onSave,
   loading = false,
   includeChat = false,
-  standalone = false,
   onCancel,
   onDirtyChange,
-  layoutMode = "single-column",
   conversationId,
   conversationStore,
   conversationGreetingContext,
   showNutrition = true,
   enableChatReset = false,
+  photoField,
 }: RecipeEditFormProps) {
   const t = useTranslations("recipeForm");
 
@@ -105,8 +112,8 @@ export function RecipeEditForm({
   });
   const hasSectionsInitially = (recipe.sections?.length ?? 0) > 0;
   const [useSections, setUseSections] = useState<boolean>(hasSectionsInitially);
-  const [errors, setErrors] = useState<string[]>([]);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
   const [nutritionStale, setNutritionStale] = useState(false);
 
   const [initialForm] = useState(() => serializeForComparison(formData));
@@ -119,7 +126,17 @@ export function RecipeEditForm({
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  const memoizedFormState = useMemo(() => formData, [formData]);
+  // Once a save was refused, the messages disappear as the fields are filled
+  const errors = useMemo(
+    () =>
+      showErrors
+        ? describeFormErrors(
+            validateRecipeInput(prepareForSaving(formData)).errors,
+            t
+          )
+        : [],
+    [showErrors, formData, t]
+  );
 
   const handleAIRecipeUpdate = useCallback(
     (aiRecipeData: unknown) => {
@@ -127,43 +144,43 @@ export function RecipeEditForm({
         aiRecipeData,
         formData
       );
+      const hasNewSections =
+        updatedFormData.sections !== formData.sections &&
+        (updatedFormData.sections?.length ?? 0) > 0;
 
-      setFormData(updatedFormData);
-      setErrors([]);
-      FormTransformerService.scrollToFormOnMobile(layoutMode);
+      // Sections are what gets shown later, so they have to be what is edited
+      if (hasNewSections) setUseSections(true);
+      setFormData(
+        hasNewSections ? { ...updatedFormData, description: "" } : updatedFormData
+      );
+      setShowErrors(false);
     },
-    [formData, layoutMode]
+    [formData]
   );
 
-  const handleSave = useCallback(async () => {
-    const derivedTotalTime =
-      formData.total_time ??
-      (typeof formData.prep_time === "number" ? formData.prep_time : null);
-    const formWithDerivedTotal = {
-      ...formData,
-      total_time: derivedTotalTime,
-    };
+  const focusFirstMissingField = () => {
+    const fields = formRef.current?.querySelectorAll<
+      HTMLInputElement | HTMLTextAreaElement
+    >("[data-required]");
+    [...(fields ?? [])].find((field) => !field.value.trim())?.focus();
+  };
 
-    const validation = validateRecipeInput(formWithDerivedTotal);
-    if (!validation.valid) {
-      setErrors(validation.errors);
+  const handleSave = async () => {
+    const recipeToSave = prepareForSaving(formData);
+    if (!validateRecipeInput(recipeToSave).valid) {
+      setShowErrors(true);
+      focusFirstMissingField();
       return;
     }
 
-    setErrors([]);
-    const updateData =
-      FormTransformerService.createUpdatePayload(formWithDerivedTotal);
-
+    setShowErrors(false);
     try {
-      await onSave(updateData);
-      if (!standalone) {
-        closeButtonRef.current?.click();
-      }
+      await onSave(FormTransformerService.createUpdatePayload(recipeToSave));
     } catch (error) {
       console.error("Save failed:", error);
       toast.error(t("saveFailed"));
     }
-  }, [formData, onSave, standalone, t]);
+  };
 
   const handleIngredientsChange = useCallback(
     (ingredients: RecipeIngredient[]) => {
@@ -327,419 +344,113 @@ export function RecipeEditForm({
   const handleNutritionFetched = useCallback(
     ({
       nutrition,
-      cacheHit,
     }: {
       nutrition: RecipeNutrition;
-      cacheHit: boolean;
     }) => {
       setFormData((prev) => ({
         ...prev,
         nutrition,
       }));
       setNutritionStale(false);
-      if (!cacheHit) {
-        setErrors((prev) =>
-          prev.filter((message) => !message.toLowerCase().includes("nutrition"))
-        );
-      }
     },
     []
   );
 
-  const FormSections = useMemo(
-    () => (
-      <>
-        <BasicInformationSection
-          formData={formData}
-          onFormDataChange={handleFormDataChange}
-          loading={loading}
-        />
-
-        <div className="rounded-lg border p-4 bg-card">
-          <div className="flex items-start gap-3">
-            <Checkbox
-              id="use-sections"
-              checked={useSections}
-              onCheckedChange={(value) => handleToggleSections(Boolean(value))}
-              disabled={loading}
-              className="mt-2"
-            />
-            <div className="space-y-1">
-              <label
-                htmlFor="use-sections"
-                className="text-sm font-medium leading-none"
-              >
-                {t("useSectionsLabel")}
-              </label>
-              <p className="text-xs text-muted-foreground">
-                {t("useSectionsDescription")}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {useSections ? (
-          <SectionsSection
-            sections={
-              formData.sections && formData.sections.length > 0
-                ? formData.sections
-                : [
-                    {
-                      id: FormTransformerService.generateSectionId(),
-                      title: t("defaultSectionTitle"),
-                      ingredients: formData.ingredients,
-                      instructions: formData.description,
-                    },
-                  ]
-            }
-            onChange={handleSectionsChange}
-            onAddSection={handleAddSection}
-            disabled={loading}
-          />
-        ) : (
-          <IngredientsSection
-            ingredients={formData.ingredients}
-            onIngredientsChange={handleIngredientsChange}
-            loading={loading}
-          />
-        )}
-
-        {!useSections && (
-          <InstructionsSection
-            description={formData.description}
-            onDescriptionChange={(description) =>
-              handleFormDataChange({ description })
-            }
-            loading={loading}
-          />
-        )}
-
-        <MetadataSection
-          formData={formData}
-          onFormDataChange={handleFormDataChange}
-          loading={loading}
-        />
-
-        <CategorizedTagSelector
-          formData={formData}
-          onFormDataChange={handleFormDataChange}
+  const mainSections = (
+    <>
+      <BasicInformationSection
+        formData={formData}
+        onFormDataChange={handleFormDataChange}
+        loading={loading}
+        photoField={photoField}
+      />
+      <SectionsToggle
+        checked={useSections}
+        onCheckedChange={handleToggleSections}
+        disabled={loading}
+      />
+      {useSections ? (
+        <SectionsSection
+          sections={formData.sections ?? []}
+          onChange={handleSectionsChange}
+          onAddSection={handleAddSection}
           disabled={loading}
         />
-
-        {showNutrition && (
-          <NutritionSection
-            recipeId={recipe.id}
-            ingredients={formData.ingredients}
-            servings={formData.servings}
-            nutrition={formData.nutrition}
-            isStale={nutritionStale}
-            onFetchComplete={handleNutritionFetched}
-            disabled={loading}
-          />
-        )}
-
-        {errors.length > 0 && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>{t("validationErrors.title")}</AlertTitle>
-            <AlertDescription>
-              <div className="space-y-1">
-                {errors.map((error, index) => {
-                  // Convert system messages to more conversational ones
-                  let friendlyError = error;
-                  if (error.includes("title is required")) {
-                    friendlyError = t("validationErrors.titleMissing");
-                  } else if (error.includes("description is required")) {
-                    friendlyError = t("validationErrors.descriptionMissing");
-                  } else if (error.includes("name is required")) {
-                    friendlyError = t("validationErrors.ingredientNameMissing");
-                  } else if (error.includes("ingredients")) {
-                    friendlyError = t("validationErrors.ingredientIssue");
-                  }
-
-                  return <div key={index}>• {friendlyError}</div>;
-                })}
-              </div>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        <div className="flex gap-3 pt-4 border-t">
-          {standalone ? (
-            <>
-              <Button
-                variant="outline"
-                disabled={loading}
-                className="flex-1 order-1"
-                onClick={onCancel}
-              >
-                {t("cancel")}
-              </Button>
-              <Button
-                onClick={handleSave}
-                disabled={loading}
-                className="flex-1 order-2"
-              >
-                {loading
-                  ? t("saving")
-                  : recipe.id
-                  ? t("saveChanges")
-                  : t("createRecipe")}
-              </Button>
-            </>
-          ) : (
-            <>
-              <SheetClose asChild>
-                <button
-                  ref={closeButtonRef}
-                  className="hidden"
-                  aria-hidden="true"
-                />
-              </SheetClose>
-              <SheetClose asChild>
-                <Button variant="outline" disabled={loading} className="flex-1">
-                  {t("cancel")}
-                </Button>
-              </SheetClose>
-              <Button
-                onClick={handleSave}
-                disabled={loading}
-                className="flex-1"
-              >
-                {loading ? t("saving") : t("saveChanges")}
-              </Button>
-            </>
-          )}
-        </div>
-      </>
-    ),
-    [
-      errors,
-      formData,
-      loading,
-      useSections,
-      handleToggleSections,
-      handleSectionsChange,
-      handleAddSection,
-      handleIngredientsChange,
-      handleFormDataChange,
-      handleSave,
-      standalone,
-      onCancel,
-      recipe.id,
-      t,
-      nutritionStale,
-      handleNutritionFetched,
-      showNutrition,
-    ]
-  );
-
-  // Smart two-column sections for when chat is not included
-  const LeftColumnSections = useMemo(
-    () => (
-      <>
-        <BasicInformationSection
-          formData={formData}
-          onFormDataChange={handleFormDataChange}
+      ) : (
+        <IngredientsSection
+          ingredients={formData.ingredients}
+          onIngredientsChange={handleIngredientsChange}
           loading={loading}
         />
-
-        <div className="rounded-lg border p-4 bg-card">
-          <div className="flex items-start gap-3">
-            <Checkbox
-              id="use-sections-inline"
-              checked={useSections}
-              onCheckedChange={(value) => handleToggleSections(Boolean(value))}
-              disabled={loading}
-              className="mt-2"
-            />
-            <div className="space-y-1">
-              <label
-                htmlFor="use-sections-inline"
-                className="text-sm font-medium leading-none"
-              >
-                {t("useSectionsLabel")}
-              </label>
-              <p className="text-xs text-muted-foreground">
-                {t("useSectionsDescription")}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {useSections ? (
-          <SectionsSection
-            sections={
-              formData.sections && formData.sections.length > 0
-                ? formData.sections
-                : [
-                    {
-                      id: FormTransformerService.generateSectionId(),
-                      title: t("defaultSectionTitle"),
-                      ingredients: formData.ingredients,
-                      instructions: formData.description,
-                    },
-                  ]
-            }
-            onChange={handleSectionsChange}
-            onAddSection={handleAddSection}
-            disabled={loading}
-          />
-        ) : (
-          <IngredientsSection
-            ingredients={formData.ingredients}
-            onIngredientsChange={handleIngredientsChange}
-            loading={loading}
-          />
-        )}
-      </>
-    ),
-    [
-      formData,
-      loading,
-      handleIngredientsChange,
-      handleFormDataChange,
-      useSections,
-      handleToggleSections,
-      handleSectionsChange,
-      handleAddSection,
-      t,
-    ]
+      )}
+    </>
   );
 
-  const RightColumnSections = useMemo(
-    () => (
-      <>
-        {!useSections && (
-          <InstructionsSection
-            description={formData.description}
-            onDescriptionChange={(description) =>
-              handleFormDataChange({ description })
-            }
-            loading={loading}
-          />
-        )}
-
-        <MetadataSection
-          formData={formData}
-          onFormDataChange={handleFormDataChange}
+  const extraSections = (
+    <>
+      {!useSections && (
+        <InstructionsSection
+          description={formData.description}
+          onDescriptionChange={(description) =>
+            handleFormDataChange({ description })
+          }
           loading={loading}
         />
-
-        <CategorizedTagSelector
-          formData={formData}
-          onFormDataChange={handleFormDataChange}
+      )}
+      <MetadataSection
+        formData={formData}
+        onFormDataChange={handleFormDataChange}
+        loading={loading}
+      />
+      <CategorizedTagSelector
+        formData={formData}
+        onFormDataChange={handleFormDataChange}
+        disabled={loading}
+      />
+      {showNutrition && (
+        <NutritionSection
+          recipeId={recipe.id}
+          ingredients={formData.ingredients}
+          servings={formData.servings}
+          nutrition={formData.nutrition}
+          isStale={nutritionStale}
+          onFetchComplete={handleNutritionFetched}
           disabled={loading}
         />
-
-        {showNutrition && (
-          <NutritionSection
-            recipeId={recipe.id}
-            ingredients={formData.ingredients}
-            servings={formData.servings}
-            nutrition={formData.nutrition}
-            isStale={nutritionStale}
-            onFetchComplete={handleNutritionFetched}
-            disabled={loading}
-          />
-        )}
-      </>
-    ),
-    [
-      formData,
-      handleFormDataChange,
-      loading,
-      nutritionStale,
-      handleNutritionFetched,
-      recipe.id,
-      showNutrition,
-      useSections,
-    ]
-  );
-
-  const ActionButtons = useMemo(
-    () => (
-      <>
-        {errors.length > 0 && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Validation Errors</AlertTitle>
-            <AlertDescription>
-              <div className="space-y-1">
-                {errors.map((error, index) => (
-                  <div key={index}>• {error}</div>
-                ))}
-              </div>
-            </AlertDescription>
-          </Alert>
-        )}
-        <div className="flex gap-3 pt-4 border-t justify-center">
-          {standalone ? (
-            <>
-              <Button
-                variant="outline"
-                disabled={loading}
-                className=""
-                onClick={onCancel}
-              >
-                {t("cancel")}
-              </Button>
-              <Button onClick={handleSave} disabled={loading} className="">
-                {loading
-                  ? t("saving")
-                  : recipe.id
-                  ? t("saveChanges")
-                  : t("createRecipe")}
-              </Button>
-            </>
-          ) : (
-            <>
-              <SheetClose asChild>
-                <button
-                  ref={closeButtonRef}
-                  className="hidden"
-                  aria-hidden="true"
-                />
-              </SheetClose>
-              <SheetClose asChild>
-                <Button variant="outline" disabled={loading} className="flex-1">
-                  {t("cancel")}
-                </Button>
-              </SheetClose>
-              <Button
-                onClick={handleSave}
-                disabled={loading}
-                className="flex-1"
-              >
-                {loading ? t("saving") : t("saveChanges")}
-              </Button>
-            </>
-          )}
-        </div>
-      </>
-    ),
-    [handleSave, loading, recipe.id, standalone, onCancel, t, errors]
+      )}
+    </>
   );
 
   return (
-    <FormLayoutRenderer
-      layoutMode={layoutMode}
-      includeChat={includeChat}
-      recipe={recipe}
-      memoizedFormState={memoizedFormState}
-      onAIRecipeUpdate={handleAIRecipeUpdate}
-      leftColumnSections={LeftColumnSections}
-      rightColumnSections={RightColumnSections}
-      actionButtons={ActionButtons}
-      conversationId={conversationId}
-      conversationStore={conversationStore}
-      conversationGreetingContext={conversationGreetingContext}
-      enableChatReset={enableChatReset}
+    <div
+      ref={formRef}
+      className={
+        errors.length > 0
+          ? "[&_[data-required]:placeholder-shown]:border-destructive"
+          : undefined
+      }
     >
-      {FormSections}
-      {!standalone && (
-        <button ref={closeButtonRef} className="hidden" aria-hidden="true" />
-      )}
-    </FormLayoutRenderer>
+      <FormLayoutRenderer
+        includeChat={includeChat}
+        recipe={recipe}
+        memoizedFormState={formData}
+        onAIRecipeUpdate={handleAIRecipeUpdate}
+        mainSections={mainSections}
+        extraSections={extraSections}
+        actionBar={
+          <FormActionBar
+            errors={errors}
+            saveLabel={recipe.id ? t("saveChanges") : t("createRecipe")}
+            loading={loading}
+            onSave={handleSave}
+            onCancel={onCancel}
+          />
+        }
+        conversationId={conversationId}
+        conversationStore={conversationStore}
+        conversationGreetingContext={conversationGreetingContext}
+        enableChatReset={enableChatReset}
+      />
+    </div>
   );
 }
