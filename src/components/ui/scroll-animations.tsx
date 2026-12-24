@@ -119,6 +119,16 @@ export function ScrollAnimation({
     return {};
   };
 
+  if (animation === "textReveal") {
+    // A fully clipped element never counts as intersecting, so the observer
+    // watches an unclipped wrapper and only the inner element is clipped.
+    return (
+      <div ref={elementRef} className={className}>
+        <div className={getAnimationClasses()}>{children}</div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={elementRef}

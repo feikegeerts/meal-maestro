@@ -67,7 +67,7 @@ function HomeContent() {
             </FloatingElement>
 
             <ScrollAnimation animation="textReveal" delay={0.2}>
-              <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold text-foreground mb-6 tracking-tight">
+              <h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-bold text-foreground mb-6 tracking-tight">
                 {t("heroLine1")}
                 <br />
                 <span className="cinematic-text">{t("heroLine2")}</span>
