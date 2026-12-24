@@ -6,6 +6,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-nav: var(--nav);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -62,6 +63,7 @@
     oklch(0.96 0.03 145) 100%
   );
   --foreground: oklch(0.15 0.02 240);
+  --nav: oklch(0.98 0.002 240);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.15 0.02 240);
   --popover: oklch(1 0 0);
@@ -118,6 +120,7 @@
     oklch(0.19 0.015 145) 100%
   );
   --foreground: oklch(0.92 0.01 240);
+  --nav: oklch(0.22 0.012 240);
   --card: oklch(0.22 0.012 240);
   --card-foreground: oklch(0.92 0.01 240);
   --popover: oklch(0.22 0.012 240);
@@ -293,16 +296,6 @@
     border-radius: 0.125rem;
   }
 
-  /* Main navigation contrast fix - target only nav with border-b */
-  nav.border-b {
-    background: oklch(0.98 0.002 240) !important;
-    backdrop-filter: blur(8px);
-  }
-
-  .dark nav.border-b {
-    background: oklch(0.22 0.012 240) !important;
-  }
-
   /* Modern spacing system */
   .space-y-1 > * + * {
     margin-top: 0.25rem;
@@ -450,4 +443,27 @@
     min-width: 44px;
   }
 
+  /*
+   * iOS 26+ blurs the top of installed web apps, past the status bar and into
+   * the navigation. It has no switch, but iOS fills the status bar with a solid
+   * colour instead when a fixed, full-width element with a background colour
+   * sits at the top edge. It reads the colour from the CSS of elements taller
+   * than 10px, so clipping the background to text keeps the strip invisible.
+   */
+  .status-bar-strip {
+    display: none;
+  }
+
+  @media (display-mode: standalone) {
+    .status-bar-strip {
+      display: block;
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 2147483647;
+      height: 11px;
+      pointer-events: none;
+      background-color: var(--nav);
+      background-clip: text;
+    }
+  }
 }

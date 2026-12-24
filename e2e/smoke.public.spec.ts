@@ -21,6 +21,40 @@ test("homepage heading fades in", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test("installed app gives iOS a solid colour for the status bar", async ({ page }) => {
+  await page.goto("/nl/");
+  const strip = page.locator(".status-bar-strip");
+  await expect(strip).toBeHidden();
+
+  // Browsers cannot emulate an installed app, so apply its media query everywhere.
+  await page.evaluate(() => {
+    const visit = (rules: CSSRuleList) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSMediaRule && rule.cssText.includes(".status-bar-strip")) {
+          rule.media.mediaText = "all";
+        } else if (rule instanceof CSSGroupingRule) {
+          visit(rule.cssRules);
+        }
+      }
+    };
+    for (const sheet of document.styleSheets) visit(sheet.cssRules);
+  });
+
+  // Without these exact conditions iOS blurs the top of the navigation again.
+  await expect(strip).toHaveCSS("position", "fixed");
+  await expect(strip).toHaveCSS("background-clip", "text");
+  await expect(strip).toHaveCSS("pointer-events", "none");
+  const { box, width, stripColour, navColour } = await strip.evaluate((el) => ({
+    box: el.getBoundingClientRect().toJSON(),
+    width: document.documentElement.clientWidth,
+    stripColour: getComputedStyle(el).backgroundColor,
+    navColour: getComputedStyle(document.querySelector("nav")!).backgroundColor,
+  }));
+  expect(box).toMatchObject({ top: 0, left: 0, width });
+  expect(box.height).toBeGreaterThan(10);
+  expect(stripColour).toBe(navColour);
+});
+
 test("password pages are linked within the current language", async ({ page }) => {
   // A link without the locale redirects, and prefetching a redirect never settles.
   await page.goto("/nl/login");

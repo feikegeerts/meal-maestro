@@ -85,6 +85,7 @@ export default async function LocaleLayout({
         <QueryProvider>
           <AuthProvider>
             <CustomUnitsProvider>
+              <div className="status-bar-strip" aria-hidden="true" />
               <div className="min-h-screen flex flex-col">
                 <MainNav />
                 <main className="flex-1">{children}</main>
