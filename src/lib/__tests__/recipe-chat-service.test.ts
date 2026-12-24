@@ -587,6 +587,46 @@ describe("RecipeChatService", () => {
     expect(result).toEqual(formattedResponse);
   });
 
+  it("leaves the reply to the extraction when the message is only a URL", async () => {
+    builderMocks.buildMessages.mockReturnValue([]);
+    builderMocks.updateConversationHistory.mockReturnValue([]);
+    const toolCall = {
+      id: "tool-3",
+      type: "function",
+      function: {
+        name: "extract_recipe_from_url",
+        arguments: '{"url":"https://example.com"}',
+      },
+    };
+    createChatCompletionMock.mockResolvedValueOnce({
+      completion: {
+        choices: [{ message: { content: null, tool_calls: [toolCall] } }],
+      },
+      usage: {
+        model: "gpt-test",
+        promptTokens: 5,
+        completionTokens: 10,
+        totalTokens: 15,
+      },
+    });
+    logUsageMock.mockResolvedValue({ success: true, limitReached: false });
+    processorMocks.processFunctionCall.mockResolvedValueOnce({
+      functionResult: { function: "extract_recipe_from_url", error: "Mislukt" },
+      responseContent: null,
+    });
+
+    await new RecipeChatService("user-789").processMessage({
+      message: "https://example.com",
+    });
+
+    expect(createChatCompletionMock).toHaveBeenCalledTimes(1);
+    expect(formatterMocks.formatResponse).toHaveBeenCalledWith(
+      null,
+      [],
+      expect.objectContaining({ error: "Mislukt" })
+    );
+  });
+
   it("throws a MonthlySpendLimitError when usage tracking signals the limit is reached", async () => {
     const chatMessages = [
       { role: "user", content: "Hello" },

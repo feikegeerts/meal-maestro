@@ -1,22 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import {
+  missingEnvironment,
+  missingEnvironmentMessage,
+} from "./support/environment";
 
-const requiredEnvironment = [
-  "TEST_USER_EMAIL",
-  "TEST_USER_PASSWORD",
-  "E2E_DATABASE_URL",
-  "E2E_NEON_AUTH_BASE_URL",
-  "E2E_NEON_AUTH_COOKIE_SECRET",
-] as const;
-
-const missingEnvironment = requiredEnvironment.filter(
-  (key) => !process.env[key],
-);
-
-test.skip(
-  missingEnvironment.length > 0,
-  `Authenticated E2E requires: ${missingEnvironment.join(", ")}`,
-);
+test.skip(missingEnvironment.length > 0, missingEnvironmentMessage);
 
 test("create, edit, and delete a recipe through the UI", async ({ page }) => {
   test.setTimeout(90_000);

@@ -1,0 +1,39 @@
+{
+  "recipe": {
+    "title": "E2E Linzensoep van de chef",
+    "servings": 3,
+    "description": "Fruit de ui en laat de linzen twintig minuten zacht koken.",
+    "category": "main-course",
+    "season": "winter",
+    "ingredients": [
+      {
+        "name": "rode linzen",
+        "amount": 250,
+        "unit": "g",
+        "notes": ""
+      },
+      {
+        "name": "ui",
+        "amount": 1,
+        "unit": null,
+        "notes": "gesnipperd"
+      }
+    ]
+  },
+  "reply": "Je linzensoep staat klaar in het formulier.",
+  "nutrition": {
+    "perPortion": {
+      "calories": 643,
+      "protein": 31.5,
+      "carbohydrates": 72,
+      "fat": 18,
+      "saturatedFat": 4,
+      "fiber": 12,
+      "sugars": 7,
+      "sodium": 480
+    },
+    "meta": {
+      "confidence": 0.8
+    }
+  }
+}

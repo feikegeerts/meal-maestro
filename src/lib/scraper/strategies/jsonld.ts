@@ -40,6 +40,57 @@ function findRecipeInJsonLd(data: unknown): unknown {
   return null;
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Flattens recipeInstructions to one text per step. Sites use plain strings,
+ * HowToStep objects, or HowToSection objects that hold the steps of one part of
+ * the recipe ("For the sauce") in itemListElement.
+ */
+function collectInstructions(value: unknown): string[] {
+  if (typeof value === "string") {
+    const text = sanitizeText(value);
+    return text ? [text] : [];
+  }
+  if (Array.isArray(value)) return value.flatMap(collectInstructions);
+  if (!isObject(value)) return [];
+
+  const name = typeof value.name === "string" ? sanitizeText(value.name) : "";
+  const nested = collectInstructions(value.itemListElement);
+  if (nested.length > 0) {
+    const isSection = value["@type"] === "HowToSection";
+    return isSection && name ? [`${name}:`, ...nested] : nested;
+  }
+  const text = collectInstructions(value.text);
+  if (text.length > 0) return text;
+  return name ? [name] : [];
+}
+
+const PEOPLE_YIELD = /person|people|serving|serves|portie|portion|eters/i;
+const MAX_SERVINGS = 100;
+
+/**
+ * Reads the number of servings from recipeYield. Sites often list several
+ * yields (["24 koekjes", "4 personen"]); one that counts people wins.
+ */
+function parseServings(recipeYield: unknown): number | undefined {
+  const candidates = (Array.isArray(recipeYield) ? recipeYield : [recipeYield])
+    .map((item) => (isObject(item) ? item.value : item))
+    .filter((item) => typeof item === "string" || typeof item === "number")
+    .map(String);
+  const ordered = [
+    ...candidates.filter((item) => PEOPLE_YIELD.test(item)),
+    ...candidates,
+  ];
+  for (const candidate of ordered) {
+    const servings = Number(candidate.match(/\d+/)?.[0]);
+    if (servings > 0 && servings <= MAX_SERVINGS) return servings;
+  }
+  return undefined;
+}
+
 function normalizeJsonLdRecipe(recipe: RecipeJsonLd): ScrapedRecipeData {
   const result: ScrapedRecipeData = {};
   if (typeof recipe.name === "string") {
@@ -51,33 +102,9 @@ function normalizeJsonLdRecipe(recipe: RecipeJsonLd): ScrapedRecipeData {
       .map((ing: string) => sanitizeText(ing))
       .filter((ing: string) => ing.length > 0);
   }
-  if (Array.isArray(recipe.recipeInstructions)) {
-    const instructions = (recipe.recipeInstructions as unknown[])
-      .map((instruction: unknown) => {
-        if (typeof instruction === "string") return sanitizeText(instruction);
-        if (
-          typeof instruction === "object" &&
-          instruction &&
-          "text" in instruction
-        ) {
-          const instructionObj = instruction as { text?: unknown };
-          return typeof instructionObj.text === "string"
-            ? sanitizeText(instructionObj.text)
-            : "";
-        }
-        return "";
-      })
-      .filter((inst: string) => inst.length > 0);
-    if (instructions.length > 0) result.description = instructions.join("\n\n");
-  } else if (typeof recipe.recipeInstructions === "string") {
-    result.description = sanitizeText(recipe.recipeInstructions as string);
-  }
-  if (typeof recipe.recipeYield === "string") {
-    const servings = parseInt(recipe.recipeYield as string);
-    if (!isNaN(servings) && servings > 0) result.servings = servings;
-  } else if (typeof recipe.recipeYield === "number") {
-    result.servings = recipe.recipeYield as number;
-  }
+  const instructions = collectInstructions(recipe.recipeInstructions);
+  if (instructions.length > 0) result.description = instructions.join("\n\n");
+  result.servings = parseServings(recipe.recipeYield);
   if (typeof recipe.recipeCuisine === "string") {
     result.cuisine = (recipe.recipeCuisine as string).trim().toLowerCase();
   } else if (Array.isArray(recipe.recipeCuisine) && recipe.recipeCuisine[0]) {
@@ -98,18 +125,9 @@ function normalizeJsonLdRecipe(recipe: RecipeJsonLd): ScrapedRecipeData {
     result.cookTime = recipe.cookTime as string;
   if (typeof recipe.totalTime === "string")
     result.totalTime = recipe.totalTime as string;
-  if (typeof recipe.image === "string") {
-    result.image = recipe.image as string;
-  } else if (Array.isArray(recipe.image) && (recipe.image as unknown[])[0]) {
-    result.image = String((recipe.image as unknown[])[0]);
-  } else if (
-    typeof recipe.image === "object" &&
-    recipe.image &&
-    "url" in (recipe.image as Record<string, unknown>)
-  ) {
-    const imageObj = recipe.image as { url?: unknown };
-    if (typeof imageObj.url === "string") result.image = imageObj.url;
-  }
+  const image = Array.isArray(recipe.image) ? recipe.image[0] : recipe.image;
+  const imageUrl = isObject(image) ? image.url : image;
+  if (typeof imageUrl === "string") result.image = imageUrl;
   return result;
 }
 

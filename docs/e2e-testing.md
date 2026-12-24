@@ -13,8 +13,9 @@ pnpm exec playwright install chromium
 
 Authenticated tests must use a non-production Neon database and Neon Auth
 environment. A dedicated E2E project is best isolated; this repo is currently
-configured for the Preview Neon project, which is separate from Production but
-shared with Vercel Preview deployments. Use a dedicated test account there and
+configured for the `preview` branch of the Neon project. Its data, accounts and
+trusted domains are separate from Production but shared with Vercel Preview
+deployments. Use a dedicated test account there and
 expect its seeded recipes to be visible to Preview deployments. Store its
 credentials and environment values in the ignored `.env.e2e.local` file:
 
@@ -46,6 +47,16 @@ that item, leaving other list data intact. The signed-out redirect and setup
 project exercise the Preview Neon Auth session flow, unauthenticated and
 authenticated respectively.
 
+The AI flows cover the chat that fills in a recipe and the nutrition
+calculation. They never call OpenAI: Playwright starts
+`e2e/support/openai-stub.ts` next to the app, which returns the fixed answers in
+`e2e/fixtures/ai-replies.json` and rejects the same invalid parameters as the
+real API. When you change the model or its parameters, update those rules and
+check once against the real API. Mail is inert as well.
+
+Reading a recipe from a URL is covered by unit tests instead, because the scraper
+refuses local addresses and real sites change.
+
 With a local server and an E2E database configured, R2 is inert by default.
 Only image-upload E2E tests should configure `E2E_R2_ENDPOINT`,
 `E2E_R2_ACCESS_KEY_ID`, `E2E_R2_SECRET_ACCESS_KEY`, `E2E_R2_BUCKET_NAME`, and
@@ -62,7 +73,11 @@ and authenticated tests are reported as skipped. When E2E is enabled in CI,
 missing variables fail the setup project instead of silently skipping it.
 
 To enable the CI E2E step, set the GitHub Actions variable `E2E_ENABLED=true`
-and configure the five values above as Actions secrets with the same names.
+and configure the five values above as Actions secrets with the same names. The
+step is part of the `CI` job, so a failing test blocks both deployments and the
+required check on `main`. CI runs the tests against a production build. It does
+not upload reports or traces: artifacts of a public repository can be downloaded
+by anyone, and a trace of the login contains the test password.
 The test account must already exist in the selected non-production Neon Auth
 environment. GitHub Actions does not inherit Vercel environment variables.
 

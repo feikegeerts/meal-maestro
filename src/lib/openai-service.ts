@@ -77,14 +77,17 @@ export async function createChatCompletion(
     
     console.log(`🤖 [OpenAI Service] Using model: ${selectedModel} (current request has images: ${useVisionModel})`);
     
+    const hasTools = Boolean(tools?.length);
+
     // Create a promise race with timeout
     const completionPromise = openai.chat.completions.create({
       model: selectedModel,
       messages,
-      tools,
-      tool_choice: toolChoice || (tools ? "auto" : undefined),
-      // Chat Completions only permits this model's function tools without reasoning.
-      reasoning_effort: tools?.length ? "none" : undefined,
+      tools: hasTools ? tools : undefined,
+      tool_choice: hasTools ? toolChoice || "auto" : undefined,
+      // This model rejects both function tools and a custom temperature unless
+      // reasoning is off, so it has to be off for every call.
+      reasoning_effort: "none",
       max_completion_tokens: OPENAI_MAX_COMPLETION_TOKENS,
       temperature: OPENAI_TEMPERATURE,
     });

@@ -247,9 +247,9 @@ This project uses **Conventional Commits** for readable history and GitHub-gener
 
 ### How releases work
 
-1. Develop and validate changes on `preview`.
+1. Develop and validate changes on `preview`. Feature branches target `preview`, never `main`: CI does not run for other pull requests to `main`, and `main` requires it.
 2. Before the production PR, run `pnpm version <patch|minor|major> --no-git-tag-version` on `preview`, commit the package version, and push it.
-3. Merge the `preview` → `main` pull request after CI passes.
+3. Merge the `preview` → `main` pull request with a **merge commit** after CI passes (type check, lint, unit, integration and E2E tests; see `docs/e2e-testing.md`). CI runs once, on the push to `preview`, and the pull request reuses that result. Never rebase or squash: that gives the commits new IDs on `main` and makes the branches diverge.
 4. After the `CI/CD` workflow succeeds for the `main` push, the `Release` workflow reads `package.json`, creates `v<version>` on the exact `main` commit, and publishes a GitHub Release with generated notes.
 5. If that release already exists, the workflow exits successfully without creating a duplicate.
 

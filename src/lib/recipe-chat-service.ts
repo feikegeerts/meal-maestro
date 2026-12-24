@@ -349,8 +349,14 @@ export class RecipeChatService {
     if (completion.choices[0].message.tool_calls) {
       const toolCall = completion.choices[0].message.tool_calls[0];
 
+      // The follow-up prompt says the form is already filled in, which is not
+      // known yet for a URL; extracting one produces its own reply.
+      const isUrlExtraction =
+        toolCall.type === "function" &&
+        toolCall.function.name === "extract_recipe_from_url";
+
       // TWO-CALL PATTERN: If OpenAI returned null content with function call, make second call immediately
-      if (!responseContent) {
+      if (!responseContent && !isUrlExtraction) {
         try {
           const followUpPrompt = this.t("chat.standardFollowUp").replace(
             "{message}",

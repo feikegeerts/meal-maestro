@@ -134,10 +134,13 @@ export default function RecipeDetailPage() {
           throw new Error(tNutrition("errorFallback"));
         }
 
-        setDisplayRecipe((prev) =>
-          prev && prev.id === recipe.id
-            ? { ...prev, nutrition: payload.nutrition }
-            : prev
+        // displayRecipe is only set once something on the page was changed
+        setDisplayRecipe((prev) => ({
+          ...(prev?.id === recipe.id ? prev : recipe),
+          nutrition: payload.nutrition,
+        }));
+        queryClient.setQueryData<Recipe>(recipeKeys.detail(recipe.id), (old) =>
+          old ? { ...old, nutrition: payload.nutrition } : old
         );
         setNutritionCacheHit(Boolean(payload.cacheHit));
       } catch (error) {
@@ -149,7 +152,7 @@ export default function RecipeDetailPage() {
         setNutritionFetching(false);
       }
     },
-    [recipe?.id, locale, tNutrition]
+    [recipe, locale, queryClient, tNutrition]
   );
 
   const handleAddRecipe = () => {

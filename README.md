@@ -246,6 +246,7 @@ Any test that transitively imports `@/db` must mock it to prevent Neon from conn
 - **Branch strategy**:
   - `preview` → auto-deploys to Vercel preview environment on push, always available at `https://meal-maestro-preview.vercel.app`
   - `main` → production after the `preview` → `main` pull request is merged
+  - Feature branches → pull request to `preview`, not to `main`
 - **DB migrations**: run separately via `pnpm db:migrate` or `pnpm db:migrate:prod`
 
 ### Releases
@@ -264,8 +265,9 @@ Use `patch`, `minor`, or `major` as appropriate, and replace `3.7.0` with the
 version written to `package.json`. The `--no-git-tag-version` flag updates only
 `package.json`; it prevents a release tag from being created on `preview`.
 
-After the `preview` → `main` pull request is merged and the `CI/CD` workflow
-passes:
+Merge the `preview` → `main` pull request with a merge commit, not a rebase or
+squash, so both branches keep the same history and `preview` never has to be
+synced afterwards. Once it is merged and the `CI/CD` workflow passes:
 
 1. CI deploys the merged version to production.
 2. `.github/workflows/release.yml` reads the version from `package.json`.

@@ -5,6 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Trash2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import { isPendingItemId } from "@/lib/hooks/use-shopping-list-query";
 import { cn } from "@/lib/utils";
 import type { ShoppingListItem } from "@/lib/shopping-list-types";
 
@@ -19,6 +20,7 @@ export function ShoppingListItemRow({
   onToggle,
   onDelete,
 }: ShoppingListItemRowProps) {
+  const isPending = isPendingItemId(item.id);
   const {
     attributes,
     listeners,
@@ -26,7 +28,7 @@ export function ShoppingListItemRow({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: item.id });
+  } = useSortable({ id: item.id, disabled: isPending });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -57,6 +59,7 @@ export function ShoppingListItemRow({
       {/* Checkbox */}
       <Checkbox
         checked={item.checked}
+        disabled={isPending}
         onCheckedChange={() => onToggle(item.id, !item.checked)}
         aria-label={`Mark ${item.name} as ${item.checked ? "unchecked" : "done"}`}
       />
@@ -89,6 +92,7 @@ export function ShoppingListItemRow({
         variant="ghost"
         size="icon"
         className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+        disabled={isPending}
         onClick={() => onDelete(item.id)}
         aria-label={`Delete ${item.name}`}
       >

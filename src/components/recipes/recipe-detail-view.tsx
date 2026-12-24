@@ -905,7 +905,7 @@ export function RecipeDetailView({
             <Card className="print:hidden overflow-hidden">
               <CardContent className="px-4 py-6 md:px-8 md:py-8 lg:px-10 space-y-6">
                 <div className="w-full space-y-6">
-                  <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                  <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-start md:justify-between">
                     <div className="max-w-2xl space-y-2">
                       <h2 className="text-xl font-semibold">
                         {tNutrition("title")}

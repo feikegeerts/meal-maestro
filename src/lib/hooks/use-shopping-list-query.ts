@@ -13,6 +13,13 @@ import type {
 
 export const SHOPPING_LIST_KEY = ["shopping-list"] as const;
 
+const PENDING_ID_PREFIX = "optimistic-";
+
+/** True while a new item is still being saved; the server does not know this id. */
+export function isPendingItemId(id: string): boolean {
+  return id.startsWith(PENDING_ID_PREFIX);
+}
+
 // ---------------------------------------------------------------------------
 // Query
 // ---------------------------------------------------------------------------
@@ -62,7 +69,7 @@ export function useAddFreeformItemMutation() {
 
       // Optimistically append a placeholder item at the end of the unchecked items
       const optimisticItem: ShoppingListItem = {
-        id: `optimistic-${Date.now()}`,
+        id: `${PENDING_ID_PREFIX}${Date.now()}`,
         user_id: "",
         name: vars.name,
         amount: vars.amount ?? null,
@@ -80,7 +87,17 @@ export function useAddFreeformItemMutation() {
         (old) => [...(old ?? []), optimisticItem],
       );
 
-      return { previous };
+      return { previous, pendingId: optimisticItem.id };
+    },
+    onSuccess: (savedItem, _vars, context) => {
+      // Do not wait for the refetch: the item can be checked off right away
+      queryClient.setQueryData<ShoppingListItem[]>(
+        SHOPPING_LIST_KEY,
+        (old) =>
+          old?.map((item) =>
+            item.id === context.pendingId ? savedItem : item,
+          ),
+      );
     },
     onError: (_err, _vars, context) => {
       if (context?.previous !== undefined) {
@@ -137,8 +154,10 @@ export function useToggleItemMutation() {
 export function useReorderItemsMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: ReorderItemsRequest) =>
-      shoppingListClientService.reorderItems(data),
+    mutationFn: ({ item_ids }: ReorderItemsRequest) =>
+      shoppingListClientService.reorderItems({
+        item_ids: item_ids.filter((id) => !isPendingItemId(id)),
+      }),
     onMutate: async ({ item_ids }) => {
       await queryClient.cancelQueries({ queryKey: SHOPPING_LIST_KEY });
       const previous = queryClient.getQueryData<ShoppingListItem[]>(SHOPPING_LIST_KEY);
