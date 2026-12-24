@@ -8,7 +8,7 @@ export function useRecipeTranslations() {
     return season;
   };
 
-  const translateTag = (tag: string): string => {
+  const translateTag = (_type: string, tag: string): string => {
     return tag;
   };
 

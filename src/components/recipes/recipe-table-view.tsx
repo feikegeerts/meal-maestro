@@ -1,12 +1,8 @@
 "use client";
 
-import * as React from "react";
 import { flexRender } from "@tanstack/react-table";
-import type {
-  ColumnDef,
-  Table as TanStackTable,
-} from "@tanstack/react-table";
-import type { RecipeTableFeatures } from "./recipe-table-config";
+import type { Table as TanStackTable } from "@tanstack/react-table";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -15,51 +11,43 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Recipe } from "@/types/recipe";
-import { useTranslations } from "next-intl";
+import type { Recipe } from "@/types/recipe";
+import type { RecipeTableFeatures } from "./recipe-table-config";
 
 interface RecipeTableViewProps {
   table: TanStackTable<RecipeTableFeatures, Recipe>;
-  columns: ColumnDef<RecipeTableFeatures, Recipe, unknown>[];
   loading?: boolean;
-  clickedRecipeId: string | null;
-  onRowMouseEnter: (recipeId: string) => void;
-  onRowClick: (recipe: Recipe) => void;
+  onPrefetch: (recipeId: string) => void;
+  onOpen: (recipeId: string) => void;
 }
+
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
 
 export function RecipeTableView({
   table,
-  columns,
   loading = false,
-  clickedRecipeId,
-  onRowMouseEnter,
-  onRowClick,
+  onPrefetch,
+  onOpen,
 }: RecipeTableViewProps) {
-  const tTable = useTranslations("recipeTable");
-
   return (
-    <div className="rounded-md border text-sm sm:text-base">
-      <Table
-        style={{
-          width: "100%",
-          tableLayout: "fixed",
-        }}
-      >
+    <div className="overflow-hidden rounded-xl border bg-card">
+      <Table className="table-fixed">
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
+            <TableRow key={headerGroup.id} className="hover:bg-transparent">
               {headerGroup.headers.map((header) => {
+                const sorted = header.column.getIsSorted();
                 return (
                   <TableHead
                     key={header.id}
                     style={{ width: header.getSize() }}
+                    aria-sort={sorted ? ARIA_SORT[sorted] : undefined}
+                    className="h-11 first:pl-4"
                   >
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
+                    {flexRender(
+                      header.column.columnDef.header,
+                      header.getContext()
+                    )}
                   </TableHead>
                 );
               })}
@@ -67,59 +55,46 @@ export function RecipeTableView({
           ))}
         </TableHeader>
         <TableBody>
-          {loading ? (
-            Array.from({ length: 5 }).map((_, index) => (
-              <TableRow key={index}>
-                {columns.map((_, cellIndex) => (
-                  <TableCell key={cellIndex}>
-                    <div className="h-4 animate-pulse rounded bg-muted" />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : table.getRowModel().rows?.length ? (
-            table.getRowModel().rows.map((row) => (
-              <TableRow
-                key={row.id}
-                data-state={row.getIsSelected() && "selected"}
-                className={`cursor-pointer transition-colors hover:bg-muted/50 active:bg-muted ${
-                  clickedRecipeId === (row.original as Recipe).id
-                    ? "bg-muted animate-pulse"
-                    : ""
-                }`}
-                onMouseEnter={() => onRowMouseEnter((row.original as Recipe).id)}
-                onClick={(e) => {
-                  const target = e.target as HTMLElement;
-                  if (
-                    target.closest("button") ||
-                    target.closest('[role="checkbox"]') ||
-                    target.closest("[data-radix-popper-content-wrapper]") ||
-                    target.closest("[data-dropdown-trigger]") ||
-                    target.closest('[role="menuitem"]') ||
-                    target.closest("a[href]")
-                  ) {
-                    return;
-                  }
-                  onRowClick(row.original as Recipe);
-                }}
-              >
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell
-                    key={cell.id}
-                    style={{ width: cell.column.getSize() }}
-                  >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : (
-            <TableRow>
-              <TableCell colSpan={columns.length} className="h-24 text-center">
-                {tTable("noRecipesFound")}
-              </TableCell>
-            </TableRow>
-          )}
+          {loading
+            ? Array.from({ length: 8 }).map((_, index) => (
+                <TableRow key={index}>
+                  {table.getVisibleLeafColumns().map((column) => (
+                    <TableCell key={column.id} className="h-15 first:pl-4">
+                      <Skeleton className="h-4 w-3/4" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            : table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  data-state={row.getIsSelected() ? "selected" : undefined}
+                  className="group cursor-pointer"
+                  onMouseEnter={() => onPrefetch(row.original.id)}
+                  onClick={(event) => {
+                    // The title is the real link; this makes the rest of the
+                    // row a larger target for it. Menus and dialogs render
+                    // elsewhere in the DOM but their clicks still bubble here.
+                    const target = event.target as HTMLElement;
+                    if (
+                      !event.currentTarget.contains(target) ||
+                      target.closest('a, button, [role="checkbox"]')
+                    ) {
+                      return;
+                    }
+                    onOpen(row.original.id);
+                  }}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id} className="first:pl-4">
+                      {flexRender(
+                        cell.column.columnDef.cell,
+                        cell.getContext()
+                      )}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
         </TableBody>
       </Table>
     </div>

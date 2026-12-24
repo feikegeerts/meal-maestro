@@ -2,34 +2,26 @@
 
 import * as React from "react";
 import {
-  ColumnDef,
-  ColumnFiltersState,
-  SortingState,
-  ColumnVisibilityState,
   useTable,
+  type ColumnDef,
+  type ColumnVisibilityState,
+  type RowSelectionState,
+  type SortingState,
 } from "@tanstack/react-table";
-import { recipeTableFeatures } from "./recipe-table-config";
-import type { RecipeTableFeatures } from "./recipe-table-config";
-import { Recipe } from "@/types/recipe";
+import { Calendar, SearchX, Trash2, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { useRouter } from "@/app/i18n/routing";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  ChevronFirst,
-  ChevronLeft,
-  ChevronRight,
-  ChevronLast,
-  Trash2,
-  Loader2,
-} from "lucide-react";
+import { DateSelectionDialog } from "@/components/ui/date-selection-dialog";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useAuth } from "@/lib/auth-context";
 import {
   useDeleteRecipesMutation,
   useMarkRecipesAsEatenMutation,
 } from "@/lib/hooks/use-recipes-query";
-import { toast } from "sonner";
-import { useTranslations } from "next-intl";
-import { useRecipeTranslations } from "@/messages";
-import { useAuth } from "@/lib/auth-context";
+import { matchesRecipeFilters, type RecipeFilters } from "@/lib/recipe-filters";
+import { matchesRecipeSearch } from "@/lib/recipe-search";
 import {
   clearRecipeTableFilters,
   loadRecipeTableFilters,
@@ -37,524 +29,277 @@ import {
   saveRecipeTableFilters,
   saveRecipeTablePreferences,
 } from "@/lib/recipe-table-state";
-import {
-  RecipeCategory,
-  RecipeSeason,
-  CuisineType,
-  DietType,
-  CookingMethodType,
-  DishType,
-  ProteinType,
-  OccasionType,
-  CharacteristicType,
-} from "@/types/recipe";
-import { DateSelectionDialog } from "@/components/ui/date-selection-dialog";
-import { Calendar } from "lucide-react";
+import { useRecipeTranslations } from "@/messages";
+import type { Recipe } from "@/types/recipe";
 import { RecipeGridView } from "./recipe-grid-view";
+import { RecipeListView } from "./recipe-list-view";
+import { recipeTableFeatures } from "./recipe-table-config";
+import type { RecipeTableFeatures } from "./recipe-table-config";
+import { RecipeTableToolbar, type RecipeViewMode } from "./recipe-table-toolbar";
 import { RecipeTableView } from "./recipe-table-view";
-import { RecipeTableToolbar } from "./recipe-table-toolbar";
+
+const VIEW_MODE_KEY = "recipeViewMode";
+
+// Nearly every recipe is for the whole year, so the column starts hidden
+const DEFAULT_COLUMN_VISIBILITY: ColumnVisibilityState = { season: false };
 
 interface DataTableProps {
   columns: ColumnDef<RecipeTableFeatures, Recipe, unknown>[];
   data: Recipe[];
   loading?: boolean;
+  onRefresh?: () => void;
 }
 
 export function RecipeDataTable({
   columns,
   data,
   loading = false,
+  onRefresh,
 }: DataTableProps) {
   const { user } = useAuth();
   const userId = user?.id;
-  const initialStoredState =
-    typeof window !== "undefined" ? loadRecipeTablePreferences() : null;
-  const initialStoredFilterState =
-    typeof window !== "undefined"
-      ? loadRecipeTableFilters(userId)
-      : null;
-  const initialSearch =
-    typeof initialStoredFilterState?.searchInput === "string"
-      ? initialStoredFilterState.searchInput
-      : "";
-
   const router = useRouter();
-  const deleteRecipesMutation = useDeleteRecipesMutation();
-  const markAsEatenMutation = useMarkRecipesAsEatenMutation();
-  const t = useTranslations("toast");
-  const tTable = useTranslations("recipeTable");
+  const t = useTranslations("recipeTable");
+  const tToast = useTranslations("toast");
   const { translateTag, translateCategory, translateSeason } =
     useRecipeTranslations();
+  const deleteRecipesMutation = useDeleteRecipesMutation();
+  const markAsEatenMutation = useMarkRecipesAsEatenMutation();
+  const fitsTable = useMediaQuery("(min-width: 1024px)");
 
-  const [sorting, setSorting] = React.useState<SortingState>(() =>
-    Array.isArray(initialStoredState?.sorting) && initialStoredState.sorting.length > 0
-      ? (initialStoredState.sorting as SortingState)
-      : [{ id: "created_at", desc: true }]
-  );
-  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
-    () =>
-      Array.isArray(initialStoredFilterState?.columnFilters)
-        ? (initialStoredFilterState.columnFilters as ColumnFiltersState)
-        : []
-  );
-  const [columnVisibility, setColumnVisibility] =
-    React.useState<ColumnVisibilityState>({});
-  const [rowSelection, setRowSelection] = React.useState({});
-  const [globalFilter, setGlobalFilter] = React.useState(initialSearch);
-  const [searchInput, setSearchInput] = React.useState(initialSearch);
-  const [bulkOperationLoading, setBulkOperationLoading] = React.useState(false);
-  const [dateDialogOpen, setDateDialogOpen] = React.useState(false);
-  const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
-  const [viewMode, setViewMode] = React.useState<"table" | "grid">(() => {
-    if (typeof window === "undefined") return "grid";
-    const stored = window.localStorage.getItem("recipeViewMode");
-    return stored === "table" ? "table" : "grid";
+  const [sorting, setSorting] = React.useState<SortingState>(() => {
+    const stored = loadRecipeTablePreferences()?.sorting;
+    return stored?.length ? stored : [{ id: "created_at", desc: true }];
   });
-  const [clickedRecipeId, setClickedRecipeId] = React.useState<string | null>(
-    null
+  const [columnVisibility, setColumnVisibility] =
+    React.useState<ColumnVisibilityState>(
+      () =>
+        loadRecipeTablePreferences()?.columnVisibility ??
+        DEFAULT_COLUMN_VISIBILITY
+    );
+  const [storedFilters] = React.useState(() => loadRecipeTableFilters(userId));
+  const [filters, setFilters] = React.useState<RecipeFilters>(
+    storedFilters?.columnFilters ?? []
   );
+  const [searchInput, setSearchInput] = React.useState(
+    storedFilters?.searchInput ?? ""
+  );
+  const [viewMode, setViewMode] = React.useState<RecipeViewMode>(() => {
+    if (typeof window === "undefined") return "grid";
+    return window.localStorage.getItem(VIEW_MODE_KEY) === "table"
+      ? "table"
+      : "grid";
+  });
+  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
+  const [isSelecting, setIsSelecting] = React.useState(false);
+  const [dateDialogOpen, setDateDialogOpen] = React.useState(false);
 
   React.useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      setGlobalFilter(searchInput);
-    }, 300);
-
-    return () => clearTimeout(timeoutId);
-  }, [searchInput]);
-
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem("recipeViewMode", viewMode);
+    window.localStorage.setItem(VIEW_MODE_KEY, viewMode);
   }, [viewMode]);
 
   React.useEffect(() => {
-    saveRecipeTablePreferences(sorting);
-  }, [sorting]);
+    saveRecipeTablePreferences(sorting, columnVisibility);
+  }, [sorting, columnVisibility]);
 
   React.useEffect(() => {
-    saveRecipeTableFilters(userId, { searchInput, columnFilters });
-  }, [columnFilters, searchInput, userId]);
+    saveRecipeTableFilters(userId, { searchInput, columnFilters: filters });
+  }, [filters, searchInput, userId]);
+
+  const query = React.useDeferredValue(searchInput);
+  const foundRecipes = React.useMemo(
+    () =>
+      data.filter((recipe) =>
+        matchesRecipeSearch(recipe, query, {
+          category: translateCategory,
+          season: translateSeason,
+          tag: translateTag,
+        })
+      ),
+    // The translate functions are new on every render but only depend on the
+    // locale, and changing that reloads the page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, query]
+  );
+  const visibleRecipes = React.useMemo(
+    () => foundRecipes.filter((recipe) => matchesRecipeFilters(recipe, filters)),
+    [foundRecipes, filters]
+  );
 
   const table = useTable({
     features: recipeTableFeatures,
-    data,
+    data: visibleRecipes,
     columns,
+    // Selections must follow the recipe, not its position in the list
+    getRowId: (recipe) => recipe.id,
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
-    initialState: {
-      pagination: {
-        pageIndex: 0,
-        pageSize: 30,
-      },
-    },
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
-    onGlobalFilterChange: setGlobalFilter,
-    globalFilterFn: (row, _columnId, filterValue) => {
-      const searchValue =
-        typeof filterValue === "string"
-          ? filterValue.toLowerCase().trim()
-          : String(filterValue ?? "").toLowerCase().trim();
-
-      if (!searchValue) return true;
-
-      const recipe = row.original as Recipe;
-      const matchesText = (value?: string | null) =>
-        typeof value === "string" &&
-        value.toLowerCase().includes(searchValue);
-      const matchesArray = (values?: string[] | null) =>
-        Array.isArray(values) &&
-        values.some((value) => matchesText(value));
-
-      const title = row.getValue("title") as string;
-      if (matchesText(title)) return true;
-
-      const category = row.getValue("category") as string;
-      if (matchesText(category)) return true;
-      if (category) {
-        const translatedCategory = translateCategory(
-          category as RecipeCategory
-        );
-        if (matchesText(translatedCategory)) return true;
-      }
-
-      const season = row.getValue("season") as string;
-      if (matchesText(season)) return true;
-      if (season) {
-        const translatedSeason = translateSeason(season as RecipeSeason);
-        if (matchesText(translatedSeason)) return true;
-      }
-
-      const allTags = [
-        ...(recipe.cuisine ? [recipe.cuisine] : []),
-        ...(recipe.diet_types || []),
-        ...(recipe.cooking_methods || []),
-        ...(recipe.dish_types || []),
-        ...(recipe.proteins || []),
-        ...(recipe.occasions || []),
-        ...(recipe.characteristics || []),
-      ];
-
-      if (matchesArray(allTags)) return true;
-
-      const translatedTags: string[] = [];
-      if (recipe.cuisine) {
-        translatedTags.push(
-          translateTag("cuisine", recipe.cuisine as CuisineType)
-        );
-      }
-      if (recipe.diet_types) {
-        recipe.diet_types.forEach((dietType) => {
-          translatedTags.push(translateTag("dietType", dietType as DietType));
-        });
-      }
-      if (recipe.cooking_methods) {
-        recipe.cooking_methods.forEach((method) => {
-          translatedTags.push(
-            translateTag("cookingMethod", method as CookingMethodType)
-          );
-        });
-      }
-      if (recipe.dish_types) {
-        recipe.dish_types.forEach((dishType) => {
-          translatedTags.push(translateTag("dishType", dishType as DishType));
-        });
-      }
-      if (recipe.proteins) {
-        recipe.proteins.forEach((protein) => {
-          translatedTags.push(translateTag("protein", protein as ProteinType));
-        });
-      }
-      if (recipe.occasions) {
-        recipe.occasions.forEach((occasion) => {
-          translatedTags.push(
-            translateTag("occasion", occasion as OccasionType)
-          );
-        });
-      }
-      if (recipe.characteristics) {
-        recipe.characteristics.forEach((characteristic) => {
-          translatedTags.push(
-            translateTag("characteristic", characteristic as CharacteristicType)
-          );
-        });
-      }
-
-      if (matchesArray(translatedTags)) return true;
-
-      if (matchesText(recipe.description)) return true;
-      if (matchesText(recipe.reference)) return true;
-      if (matchesText(recipe.pairing_wine)) return true;
-      if (matchesText(recipe.notes)) return true;
-
-      if (matchesArray(recipe.utensils)) return true;
-
-      const timeFields = [
-        recipe.prep_time,
-        recipe.cook_time,
-        recipe.total_time,
-      ];
-      if (
-        timeFields.some(
-          (time) =>
-            typeof time === "number" &&
-            time.toString().includes(searchValue)
-        )
-      ) {
-        return true;
-      }
-
-      const sectionsMatch =
-        Array.isArray(recipe.sections) &&
-        recipe.sections.some((section) => {
-          if (
-            matchesText(section?.title) ||
-            matchesText(section?.instructions)
-          ) {
-            return true;
-          }
-
-          return Array.isArray(section.ingredients)
-            ? section.ingredients.some(
-                (ingredient) =>
-                  matchesText(ingredient.name) ||
-                  matchesText(ingredient.notes)
-              )
-            : false;
-        });
-
-      if (sectionsMatch) return true;
-
-      if (
-        Array.isArray(recipe.ingredients) &&
-        recipe.ingredients.some(
-          (ingredient) =>
-            matchesText(ingredient.name) || matchesText(ingredient.notes)
-        )
-      ) {
-        return true;
-      }
-
-      return false;
-    },
-    state: {
-      sorting,
-      columnFilters,
-      columnVisibility,
-      rowSelection,
-      globalFilter,
-    },
+    state: { sorting, columnVisibility, rowSelection },
   });
 
-  const selectedRowCount = table.getFilteredSelectedRowModel().rows.length;
-  const hasFilters = searchInput.trim().length > 0 || columnFilters.length > 0;
+  const rows = table.getRowModel().rows;
+  const selectedIds = rows
+    .filter((row) => row.getIsSelected())
+    .map((row) => row.id);
+  const selecting = isSelecting || selectedIds.length > 0;
+  const isBusy =
+    deleteRecipesMutation.isPending || markAsEatenMutation.isPending;
+
+  const stopSelecting = () => {
+    setRowSelection({});
+    setIsSelecting(false);
+  };
 
   const clearFilters = () => {
-    setGlobalFilter("");
     setSearchInput("");
-    setColumnFilters([]);
+    setFilters([]);
     clearRecipeTableFilters(userId);
   };
 
-  const handleRowClick = (recipe: Recipe) => {
-    setClickedRecipeId(recipe.id);
-    router.push(`/recipes/${recipe.id}`);
-  };
-
-  const handleRowMouseEnter = (recipeId: string) => {
+  const prefetchRecipe = (recipeId: string) =>
     router.prefetch(`/recipes/${recipeId}`);
-  };
 
   const handleDeleteSelected = async () => {
-    const selectedRows = table.getFilteredSelectedRowModel().rows;
-    const ids = selectedRows.map((row) => (row.original as Recipe).id);
-    if (ids.length === 0) return;
-
-    const confirmDelete = window.confirm(
-      tTable("confirmDelete", {
-        count: ids.length,
-        plural: ids.length > 1 ? "s" : "",
-      })
+    const confirmed = window.confirm(
+      t("confirmDelete", { count: selectedIds.length })
     );
-    if (!confirmDelete) return;
+    if (!confirmed) return;
 
-    setBulkOperationLoading(true);
     try {
-      const result = await deleteRecipesMutation.mutateAsync(ids);
-      setRowSelection({});
-      const message =
-        result.deletedCount === 1
-          ? t("recipeDeleted", { count: result.deletedCount })
-          : t("recipesDeleted", { count: result.deletedCount });
-      toast.success(message);
+      const { deletedCount } =
+        await deleteRecipesMutation.mutateAsync(selectedIds);
+      stopSelecting();
+      toast.success(
+        tToast(deletedCount === 1 ? "recipeDeleted" : "recipesDeleted", {
+          count: deletedCount,
+        })
+      );
     } catch (error) {
       console.error("Error deleting recipes:", error);
-      toast.error(t("deleteRecipeError"));
-    } finally {
-      setBulkOperationLoading(false);
+      toast.error(tToast("deleteRecipeError"));
     }
   };
 
-  const handleMarkAsEaten = async (date?: Date) => {
-    const selectedRows = table.getFilteredSelectedRowModel().rows;
-    const ids = selectedRows.map((row) => (row.original as Recipe).id);
-    if (ids.length === 0) return;
-
-    setBulkOperationLoading(true);
+  const handleMarkAsEaten = async (date: Date) => {
     try {
-      const result = await markAsEatenMutation.mutateAsync({ ids, date });
-      setRowSelection({});
-      const message =
-        result.updatedCount === 1
-          ? t("recipeMarkedEaten", { count: result.updatedCount })
-          : t("recipesMarkedEaten", { count: result.updatedCount });
-      toast.success(message);
+      const { updatedCount } = await markAsEatenMutation.mutateAsync({
+        ids: selectedIds,
+        date,
+      });
+      stopSelecting();
+      toast.success(
+        tToast(updatedCount === 1 ? "recipeMarkedEaten" : "recipesMarkedEaten", {
+          count: updatedCount,
+        })
+      );
     } catch (error) {
       console.error("Error marking recipes as eaten:", error);
-      toast.error(t("markEatenError"));
-    } finally {
-      setBulkOperationLoading(false);
+      toast.error(tToast("markEatenError"));
     }
   };
 
-  const handleMarkAsEatenOnDate = () => {
-    const selectedRows = table.getFilteredSelectedRowModel().rows;
-    const ids = selectedRows.map((row) => (row.original as Recipe).id);
-    if (ids.length === 0) return;
-    setSelectedIds(ids);
-    setDateDialogOpen(true);
-  };
-
-  const handleDateSelection = (date: Date) => {
-    handleMarkAsEaten(date);
-  };
-
-  React.useEffect(() => {
-    return () => {
-      setClickedRecipeId(null);
-    };
-  }, []);
+  const showTable = viewMode === "table" && fitsTable;
 
   return (
-    <div className="w-full space-y-4">
+    <div className={selecting ? "space-y-4 pb-24" : "space-y-4"}>
       <RecipeTableToolbar
-        table={table}
+        table={showTable ? table : undefined}
+        recipes={foundRecipes}
         searchInput={searchInput}
         onSearchChange={setSearchInput}
-        hasFilters={!!hasFilters}
-        clearFilters={clearFilters}
-        filteredCount={table.getFilteredRowModel().rows.length}
+        filters={filters}
+        onFiltersChange={setFilters}
+        onClear={clearFilters}
+        resultCount={visibleRecipes.length}
         totalCount={data.length}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         sorting={sorting}
         onSortingChange={setSorting}
+        onStartSelecting={() => setIsSelecting(true)}
+        onRefresh={onRefresh}
       />
 
-      {selectedRowCount > 0 && (
-        <div className="flex flex-col gap-2 rounded-md border border-accent/50 bg-accent/40 p-3 md:flex-row md:items-center md:gap-3">
-          <Badge
-            variant="secondary"
-            className="w-full justify-center md:w-auto"
-          >
-            {tTable("rowsSelected", {
-              count: selectedRowCount,
-              total: table.getFilteredRowModel().rows.length,
-            })}
-          </Badge>
-          <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:gap-3">
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleDeleteSelected}
-              disabled={bulkOperationLoading}
-              className="w-full md:w-auto"
-            >
-              {bulkOperationLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Trash2 className="mr-2 h-4 w-4" />
-              )}
-              {tTable("deleteSelected")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleMarkAsEatenOnDate}
-              disabled={bulkOperationLoading}
-              className="w-full md:w-auto"
-            >
-              {bulkOperationLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Calendar className="mr-2 h-4 w-4" />
-              )}
-              {tTable("markAsEatenOnDateBulk")}
-            </Button>
-          </div>
+      {!loading && rows.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-12 text-center">
+          <SearchX
+            className="size-8 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <p className="font-medium">{t("noRecipesFound")}</p>
+          <Button variant="outline" className="bg-card" onClick={clearFilters}>
+            {t("clearAll")}
+          </Button>
         </div>
-      )}
-
-      {viewMode === "table" ? (
+      ) : viewMode === "grid" ? (
+        <RecipeGridView
+          rows={rows}
+          loading={loading}
+          selecting={selecting}
+          onPrefetch={prefetchRecipe}
+        />
+      ) : showTable ? (
         <RecipeTableView
           table={table}
-          columns={columns}
           loading={loading}
-          clickedRecipeId={clickedRecipeId}
-          onRowMouseEnter={handleRowMouseEnter}
-          onRowClick={(recipe) => handleRowClick(recipe)}
+          onPrefetch={prefetchRecipe}
+          onOpen={(id) => router.push(`/recipes/${id}`)}
         />
       ) : (
-        <RecipeGridView
-          table={table}
-          loading={loading}
-          onRowMouseEnter={handleRowMouseEnter}
-          onRowClick={(recipe) => handleRowClick(recipe)}
-          translateCategory={(category) => translateCategory(category)}
-          translateSeason={(season) => translateSeason(season)}
-          translateTag={translateTag}
-        />
+        <RecipeListView rows={rows} loading={loading} selecting={selecting} />
       )}
 
-      <div className="flex items-center justify-between">
-        <div className="flex-1 text-sm text-muted-foreground">
-          {selectedRowCount > 0 && (
-            <span>
-              {tTable("rowsSelected", {
-                count: selectedRowCount,
-                total: table.getFilteredRowModel().rows.length,
-              })}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center space-x-6 lg:space-x-8">
-          <div className="flex items-center space-x-2">
-            <p className="text-sm font-medium">{tTable("rowsPerPage")}</p>
-            <select
-              className="h-8 w-[70px] rounded-md border border-input bg-background px-2 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              value={table.state.pagination.pageSize}
-              onChange={(e) => table.setPageSize(Number(e.target.value))}
-            >
-              {[10, 20, 30, 40, 50].map((pageSize) => (
-                <option key={pageSize} value={pageSize}>
-                  {pageSize}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex w-[100px] items-center justify-center text-sm font-medium">
-            {tTable("page", {
-              current: table.state.pagination.pageIndex + 1,
-              total: table.getPageCount(),
-            })}
-          </div>
-          <div className="flex items-center space-x-2">
+      {selecting && (
+        <div
+          role="region"
+          aria-label={t("selection")}
+          className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] text-card-foreground shadow-[0_-4px_16px_oklch(0_0_0/0.12)]"
+        >
+          <div className="container mx-auto flex items-center gap-2 px-4 py-3">
             <Button
-              variant="outline"
-              className="hidden h-8 w-8 p-0 lg:flex"
-              onClick={() => table.setPageIndex(0)}
-              disabled={!table.getCanPreviousPage()}
+              variant="ghost"
+              size="icon"
+              className="size-11"
+              aria-label={t("stopSelecting")}
+              onClick={stopSelecting}
             >
-              <span className="sr-only">{tTable("goToFirstPage")}</span>
-              <ChevronFirst className="h-4 w-4" />
+              <X aria-hidden="true" />
+            </Button>
+            <p
+              className="mr-auto text-sm font-medium tabular-nums"
+              aria-live="polite"
+            >
+              {t("selectedCount", { count: selectedIds.length })}
+            </p>
+            <Button
+              className="h-11"
+              disabled={isBusy || selectedIds.length === 0}
+              onClick={() => setDateDialogOpen(true)}
+            >
+              <Calendar aria-hidden="true" />
+              {t("eatenOn")}
             </Button>
             <Button
               variant="outline"
-              className="h-8 w-8 p-0"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
+              className="h-11 text-destructive hover:text-destructive"
+              disabled={isBusy || selectedIds.length === 0}
+              onClick={handleDeleteSelected}
+              aria-label={t("deleteSelected")}
             >
-              <span className="sr-only">{tTable("goToPreviousPage")}</span>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              className="h-8 w-8 p-0"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-            >
-              <span className="sr-only">{tTable("goToNextPage")}</span>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              className="hidden h-8 w-8 p-0 lg:flex"
-              onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-              disabled={!table.getCanNextPage()}
-            >
-              <span className="sr-only">{tTable("goToLastPage")}</span>
-              <ChevronLast className="h-4 w-4" />
+              <Trash2 aria-hidden="true" />
+              <span className="hidden sm:inline">{t("deleteSelected")}</span>
             </Button>
           </div>
         </div>
-      </div>
+      )}
 
       <DateSelectionDialog
         open={dateDialogOpen}
         onOpenChange={setDateDialogOpen}
-        onDateSelect={handleDateSelection}
-        title={tTable("selectBulkEatenDate")}
-        description={tTable("selectBulkDateDescription", {
+        onDateSelect={handleMarkAsEaten}
+        title={t("selectBulkEatenDate")}
+        description={t("selectBulkDateDescription", {
           count: selectedIds.length,
         })}
       />

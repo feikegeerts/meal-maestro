@@ -1,198 +1,152 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
-import * as React from "react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
-import { CalendarClock } from "lucide-react";
-import type { Table } from "@tanstack/react-table";
-import type { RecipeTableFeatures } from "./recipe-table-config";
-import { Recipe, RecipeCategory, RecipeSeason } from "@/types/recipe";
+import { Check, Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useLocalizedDateFormatter } from "@/lib/date-utils";
-import { getTagLabels, TagTranslator } from "./recipe-table-helpers";
+import type { Row } from "@tanstack/react-table";
+import { Link } from "@/app/i18n/routing";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getRecipeMinutes } from "@/lib/recipe-display";
+import { cn } from "@/lib/utils";
+import type { Recipe } from "@/types/recipe";
+import { RecipeCover } from "./recipe-cover";
+import { RecipeMeta } from "./recipe-meta";
+import type { RecipeTableFeatures } from "./recipe-table-config";
 
 interface RecipeGridViewProps {
-  table: Table<RecipeTableFeatures, Recipe>;
+  rows: Row<RecipeTableFeatures, Recipe>[];
   loading?: boolean;
-  onRowMouseEnter: (recipeId: string) => void;
-  onRowClick: (recipe: Recipe) => void;
-  translateCategory: (category: RecipeCategory) => string;
-  translateSeason: (season: RecipeSeason) => string;
-  translateTag: TagTranslator;
+  selecting?: boolean;
+  onPrefetch: (recipeId: string) => void;
 }
 
-const DEFAULT_PLACEHOLDER = "/placeholder-image.webp";
+const GRID =
+  "grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-7 lg:grid-cols-4 xl:grid-cols-5";
 
 export function RecipeGridView({
-  table,
+  rows,
   loading = false,
-  onRowMouseEnter,
-  onRowClick,
-  translateCategory,
-  translateSeason,
-  translateTag,
+  selecting = false,
+  onPrefetch,
 }: RecipeGridViewProps) {
-  const tTable = useTranslations("recipeTable");
-  const tA11y = useTranslations("accessibility");
-  const tRecipes = useTranslations("recipes");
-  const { formatDateWithFallback } = useLocalizedDateFormatter();
-
   if (loading) {
     return (
-      <div className="p-1 sm:p-2">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div
-              key={index}
-              className="group relative flex h-full flex-col gap-0 overflow-hidden rounded-xl border p-0 py-0 shadow-sm"
-            >
-              <div className="relative w-full overflow-hidden bg-muted rounded-b-none aspect-[16/10] sm:aspect-[4/3] min-h-[100px]">
-                <Skeleton className="absolute inset-0 h-full w-full" />
-              </div>
-              <div className="flex h-full flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
-                <div className="space-y-1">
-                  <Skeleton className="h-4 w-24" />
-                </div>
-                <div className="space-y-1">
-                  <Skeleton className="h-5 w-3/4" />
-                  <Skeleton className="h-5 w-1/2" />
-                </div>
-                <div className="flex min-h-[20px] flex-col gap-1.5">
-                  <div className="flex flex-wrap gap-2">
-                    <Skeleton className="h-6 w-16" />
-                    <Skeleton className="h-6 w-14" />
-                    <Skeleton className="h-6 w-12" />
-                  </div>
-                </div>
-                <div className="mt-auto flex items-center gap-2">
-                  <Skeleton className="h-4 w-4 rounded-full" />
-                  <Skeleton className="h-4 w-32" />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  const rows = table.getRowModel().rows;
-
-  if (!rows?.length) {
-    return (
-      <div className="flex h-24 items-center justify-center rounded-md border text-muted-foreground">
-        {tTable("noRecipesFound")}
+      <div className={GRID} aria-hidden="true">
+        {Array.from({ length: 10 }).map((_, index) => (
+          <div key={index} className="space-y-2">
+            <Skeleton className="aspect-[4/3] w-full rounded-xl" />
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        ))}
       </div>
     );
   }
 
   return (
-    <div className="p-1 sm:p-2">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {rows.map((row) => {
-          const recipe = row.original as Recipe;
-          const tags = getTagLabels(recipe, translateTag);
-          const lastEatenLabel = formatDateWithFallback(
-            recipe.last_eaten,
-            tTable("never")
-          );
+    <ul className={GRID}>
+      {rows.map((row) => (
+        <li key={row.id} className="mb-0 min-w-0">
+          <RecipeTile
+            recipe={row.original}
+            selecting={selecting}
+            selected={row.getIsSelected()}
+            onToggleSelected={() => row.toggleSelected()}
+            onPrefetch={onPrefetch}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-          return (
-            <Card
-              key={row.id}
-              data-state={row.getIsSelected() && "selected"}
-              className={`group relative flex h-full flex-col gap-0 overflow-hidden border p-0 py-0 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg cursor-pointer ${
-                row.getIsSelected()
-                  ? "ring-2 ring-primary"
-                  : "border-border/80"
-              }`}
-              onMouseEnter={() => onRowMouseEnter(recipe.id)}
-              onClick={(e) => {
-                const target = e.target as HTMLElement;
-                if (
-                  target.closest("button") ||
-                  target.closest('[role="checkbox"]') ||
-                  target.closest("[data-radix-popper-content-wrapper]") ||
-                  target.closest("[data-dropdown-trigger]") ||
-                  target.closest('[role="menuitem"]') ||
-                  target.closest("a[href]")
-                ) {
-                  return;
-                }
-                onRowClick(recipe);
-              }}
-            >
-              <div className="relative w-full overflow-hidden rounded-b-none bg-muted aspect-[16/10] sm:aspect-[4/3] min-h-[100px]">
-                <img
-                  src={recipe.image_url || DEFAULT_PLACEHOLDER}
-                  alt={recipe.title || tRecipes("imageUnavailable")}
-                  className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                  loading="lazy"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = DEFAULT_PLACEHOLDER;
-                  }}
-                />
-                <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
-                  {recipe.category && (
-                    <Badge
-                      variant="secondary"
-                      className="capitalize bg-background/85 text-foreground shadow-sm backdrop-blur"
-                    >
-                      {translateCategory(recipe.category as RecipeCategory)}
-                    </Badge>
-                  )}
-                  <Checkbox
-                    checked={row.getIsSelected()}
-                    onCheckedChange={(value) => row.toggleSelected(!!value)}
-                    onClick={(event) => event.stopPropagation()}
-                    aria-label={tA11y("selectRow")}
-                    className="border border-border/70 bg-background/80 shadow-sm backdrop-blur"
-                  />
-                </div>
-              </div>
+interface RecipeTileProps {
+  recipe: Recipe;
+  selecting: boolean;
+  selected: boolean;
+  onToggleSelected: () => void;
+  onPrefetch: (recipeId: string) => void;
+}
 
-              <CardContent className="flex h-full flex-1 flex-col gap-1.5 p-3 sm:gap-2 sm:p-4">
-                <div className="space-y-1">
-                  <h3 className="text-base font-semibold leading-tight line-clamp-2">
-                    {recipe.title}
-                  </h3>
-                  {recipe.season && (
-                    <Badge variant="outline" className="capitalize">
-                      {translateSeason(recipe.season as RecipeSeason)}
-                    </Badge>
-                  )}
-                </div>
+function RecipeTile({
+  recipe,
+  selecting,
+  selected,
+  onToggleSelected,
+  onPrefetch,
+}: RecipeTileProps) {
+  const t = useTranslations("recipes");
+  const minutes = getRecipeMinutes(recipe);
 
-                <div className="flex min-h-[20px] flex-col gap-1.5">
-                  {tags.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {tags.slice(0, 3).map((tag) => (
-                        <Badge key={tag} variant="outline" className="text-xs">
-                          {tag}
-                        </Badge>
-                      ))}
-                      {tags.length > 3 && (
-                        <Badge variant="outline" className="text-xs">
-                          +{tags.length - 3}
-                        </Badge>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-auto flex items-center gap-2 text-sm text-muted-foreground">
-                  <CalendarClock className="h-4 w-4" />
-                  <span>{`${tTable("lastEaten")}: ${lastEatenLabel}`}</span>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+  const className =
+    "group block h-full w-full rounded-xl text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background";
+  const content = (
+    <>
+      <div
+        className={cn(
+          "relative aspect-[4/3] overflow-hidden rounded-xl shadow-sm ring-1 ring-foreground/10",
+          selected && "ring-[3px] ring-primary"
+        )}
+      >
+        <RecipeCover
+          recipe={recipe}
+          className="transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+        />
+        {minutes && (
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-card/90 px-1.5 py-0.5 text-xs font-medium tabular-nums text-card-foreground">
+            <Clock className="size-3" aria-hidden="true" />
+            {minutes}&nbsp;{t("minutesShort")}
+          </span>
+        )}
+        {selecting && <SelectionMark selected={selected} />}
       </div>
-    </div>
+      <h2 className="mt-2 line-clamp-2 text-sm font-semibold leading-snug tracking-normal text-foreground group-hover:text-primary sm:text-base sm:leading-snug">
+        {recipe.title}
+      </h2>
+      <RecipeMeta recipe={recipe} className="mt-0.5" />
+    </>
+  );
+
+  if (selecting) {
+    return (
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={selected}
+        aria-label={recipe.title}
+        data-slot="recipe-tile"
+        className={className}
+        onClick={onToggleSelected}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <Link
+      href={`/recipes/${recipe.id}`}
+      prefetch={false}
+      data-slot="recipe-tile"
+      className={className}
+      onMouseEnter={() => onPrefetch(recipe.id)}
+    >
+      {content}
+    </Link>
+  );
+}
+
+function SelectionMark({ selected }: { selected: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "absolute right-2 top-2 grid size-6 place-items-center rounded-full border-2 shadow-sm",
+        selected
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-muted-foreground bg-card/90"
+      )}
+    >
+      {selected && <Check className="size-4" strokeWidth={3} />}
+    </span>
   );
 }

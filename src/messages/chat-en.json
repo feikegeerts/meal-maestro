@@ -2,7 +2,8 @@
   "assistantTitle": "AI Recipe Assistant",
   "unitPreferencesSettings": "Unit preferences",
     "thinking": "AI is thinking...",
-    "inputPlaceholder": "Type your message...",
+    "inputPlaceholder": "Type or paste here…",
+    "send": "Send",
     "addMessageAboutImage": "Add a message about this image (optional)",
     "dropImageOverlay": "Drop image here to analyze for recipes",
     "dismissError": "Dismiss error",
@@ -24,7 +25,13 @@
     "addingDetails": "Adding recipe details..."
   },
   "currentlyViewing": "Currently viewing",
-  "welcomeMessage": "Hello! I'm Meal Maestro, your AI recipe assistant. I can help you create recipes by chatting with me, or you can paste recipe text, share a URL, or even upload a photo for me to analyze. What recipe would you like to work on today?",
+  "welcomeMessage": "What would you like to start with? Paste a link or recipe text, send a photo or tell me what you feel like. I will fill in the form for you.",
+  "starters": {
+    "link": "Paste a link or text",
+    "photo": "Photo of a recipe",
+    "idea": "Come up with something",
+    "ideaPrompt": "Think of a quick recipe with "
+  },
   "processingError": "I apologize, but I encountered an issue processing your request.",
   "recipeExtractedFromUrl": "Recipe \"{title}\" has been successfully extracted from the URL and processed! I've cleaned up the data and populated the form.",
   "recipeCreatedFromTitle": "I couldn't scrape the website, but created a complete recipe for \"{title}\" based on the title from the URL. You can now customize it as needed!",

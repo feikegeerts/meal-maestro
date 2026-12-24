@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { format } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -34,6 +33,7 @@ export function DateSelectionDialog({
   initialDate,
 }: DateSelectionDialogProps) {
   const t = useTranslations("datePicker");
+  const locale = useLocale();
   const defaultDate = React.useMemo(() => initialDate || new Date(), [initialDate]);
   const [selectedDate, setSelectedDate] = React.useState<Date>(defaultDate);
 
@@ -79,7 +79,13 @@ export function DateSelectionDialog({
             {t("cancel")}
           </Button>
           <Button onClick={handleConfirm}>
-            {t("confirm")} {selectedDate && `(${format(selectedDate, "PP")})`}
+            {t("confirm")} (
+            {selectedDate.toLocaleDateString(locale, {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+            )
           </Button>
         </DialogFooter>
       </DialogContent>

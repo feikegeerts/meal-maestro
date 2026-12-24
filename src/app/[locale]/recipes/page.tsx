@@ -1,17 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "@/app/i18n/routing";
-import { useAuth } from "@/lib/auth-context";
-import { useRecipesQuery } from "@/lib/hooks/use-recipes-query";
+import { ChefHat, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Link, useRouter } from "@/app/i18n/routing";
+import { useRecipeColumns } from "@/components/recipes/recipe-columns";
+import { RecipeDataTable } from "@/components/recipes/recipe-data-table";
+import { Button } from "@/components/ui/button";
 import { PageLoading } from "@/components/ui/page-loading";
 import { PageWrapper } from "@/components/ui/page-wrapper";
-import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
-import { RecipeDataTable } from "@/components/recipes/recipe-data-table";
-import { useRecipeColumns } from "@/components/recipes/recipe-columns";
-import { Plus, RefreshCw } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useAuth } from "@/lib/auth-context";
+import { useRecipesQuery } from "@/lib/hooks/use-recipes-query";
 
 export default function RecipesPage() {
   const router = useRouter();
@@ -37,10 +36,6 @@ export default function RecipesPage() {
 
   const recipes = data?.recipes ?? [];
 
-  const handleAddRecipe = () => {
-    router.push("/recipes/add");
-  };
-
   if (loading) {
     return <PageLoading />;
   }
@@ -49,83 +44,67 @@ export default function RecipesPage() {
     return null;
   }
 
+  const isEmpty = !recipesLoading && recipes.length === 0 && !isError;
+
   return (
     <PageWrapper>
-      <PageHeader
-        title={t("title")}
-        subtitle={t("description")}
-        recipes={recipes}
-        showBackButton={false}
-        actions={
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => refetch()}
-              disabled={recipesLoading}
-              className="flex items-center gap-2"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${recipesLoading ? "animate-spin" : ""}`}
-              />
-              {t("refresh")}
-            </Button>
-            <Button
-              className="flex items-center gap-2"
-              onClick={handleAddRecipe}
-            >
-              <Plus className="h-4 w-4" />
-              {t("addRecipe")}
-            </Button>
-          </div>
-        }
-        className="mb-6"
-      />
+      <div className="mb-4 flex items-center justify-between gap-3 pt-1 sm:mb-5 sm:pt-3">
+        <h1 className="text-2xl sm:text-3xl">{t("title")}</h1>
+        <Button asChild className="h-10">
+          <Link href="/recipes/add" aria-label={t("addRecipe")}>
+            <Plus aria-hidden="true" />
+            <span className="sm:hidden">{t("addRecipeShort")}</span>
+            <span className="hidden sm:inline">{t("addRecipe")}</span>
+          </Link>
+        </Button>
+      </div>
 
-      {/* Error State */}
       {isError && (
-        <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 mb-6">
+        <div
+          role="alert"
+          className="mb-6 rounded-lg border border-destructive/20 bg-destructive/10 p-4"
+        >
           <p className="text-destructive">
-            {error instanceof Error
-              ? error.message
-              : t("loadError") || "Failed to load recipes"}
+            {error instanceof Error ? error.message : t("loadError")}
           </p>
           <Button
             variant="link"
             onClick={() => refetch()}
-            className="mt-2 text-destructive hover:text-destructive/80 p-0 h-auto"
+            className="mt-2 h-auto p-0 text-destructive hover:text-destructive/80"
           >
             {t("tryAgain")}
           </Button>
         </div>
       )}
 
-      {/* Data Table */}
-      <div className="bg-card rounded-lg shadow-lg p-3 sm:p-6">
-        {!recipesLoading && recipes.length === 0 && !isError ? (
-          <div className="text-center py-12">
-            <div className="text-6xl mb-4">🍽️</div>
-            <h3 className="text-xl font-semibold text-foreground mb-2">
-              {t("noRecipes")}
-            </h3>
-            <p className="text-muted-foreground mb-6">
-              {t("noRecipesDescription")}
-            </p>
-            <Button
-              className="flex items-center gap-2 mx-auto"
-              onClick={handleAddRecipe}
-            >
-              <Plus className="h-4 w-4" />
+      {isEmpty ? (
+        <div className="rounded-xl border border-dashed px-4 py-14 text-center">
+          <ChefHat
+            className="mx-auto mb-4 size-12 text-primary"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <h2 className="mb-2 text-xl">{t("noRecipes")}</h2>
+          <p className="mb-6 text-muted-foreground">
+            {t("noRecipesDescription")}
+          </p>
+          <Button asChild className="h-11">
+            <Link href="/recipes/add">
+              <Plus aria-hidden="true" />
               {t("addFirstRecipe")}
-            </Button>
-          </div>
-        ) : (
+            </Link>
+          </Button>
+        </div>
+      ) : (
+        (recipesLoading || recipes.length > 0) && (
           <RecipeDataTable
             columns={columns}
             data={recipes}
             loading={recipesLoading}
+            onRefresh={() => refetch()}
           />
-        )}
-      </div>
+        )
+      )}
     </PageWrapper>
   );
 }

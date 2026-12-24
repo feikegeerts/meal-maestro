@@ -1,12 +1,27 @@
 "use client";
 
-import * as React from "react";
+import {
+  Ellipsis,
+  LayoutGrid,
+  List,
+  ListChecks,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
+import type { SortingState, Table } from "@tanstack/react-table";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -14,265 +29,287 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
-  Filter,
-  LayoutGrid,
-  List,
-  Search,
-  Settings,
-  X,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { RECIPE_CATEGORIES, RECIPE_SEASONS } from "@/types/recipe";
-import type { SortingState, Table } from "@tanstack/react-table";
+  countFacetOptions,
+  getFacetValues,
+  getSelectedValues,
+  QUICK_FILTERS,
+  toggleRecipeFilter,
+  type RecipeFilters,
+} from "@/lib/recipe-filters";
+import { cn } from "@/lib/utils";
+import type { Recipe } from "@/types/recipe";
+import { FilterChip } from "./filter-chip";
+import { RecipeFilterPanel } from "./recipe-filter-panel";
 import type { RecipeTableFeatures } from "./recipe-table-config";
-import { Recipe } from "@/types/recipe";
-import { useTranslations } from "next-intl";
+import { useFacetLabels } from "./use-facet-labels";
+
+export type RecipeViewMode = "table" | "grid";
 
 const SORT_OPTIONS = [
-  { key: "newest", id: "created_at", desc: true },
-  { key: "oldest", id: "created_at", desc: false },
-  { key: "titleAZ", id: "title", desc: false },
-  { key: "titleZA", id: "title", desc: true },
-  { key: "lastEaten", id: "last_eaten", desc: true },
+  { key: "sortNewest", id: "created_at", desc: true },
+  { key: "sortOldest", id: "created_at", desc: false },
+  { key: "sortTitleAZ", id: "title", desc: false },
+  { key: "sortTitleZA", id: "title", desc: true },
+  { key: "sortLastEaten", id: "last_eaten", desc: true },
+  { key: "sortLongAgo", id: "last_eaten", desc: false },
 ] as const;
 
+const COLUMN_LABELS: Record<string, string> = {
+  category: "category",
+  season: "season",
+  tags: "tags",
+  last_eaten: "lastEaten",
+  created_at: "created",
+};
+
 function getSortKey(sorting: SortingState): string {
-  if (sorting.length !== 1) return "";
-  const [s] = sorting;
+  const [first] = sorting;
   return (
-    SORT_OPTIONS.find((o) => o.id === s.id && o.desc === s.desc)?.key ?? ""
+    SORT_OPTIONS.find((o) => o.id === first?.id && o.desc === first?.desc)
+      ?.key ?? ""
   );
 }
 
 interface RecipeTableToolbarProps {
-  table: Table<RecipeTableFeatures, Recipe>;
+  /** Pass the table to offer its column options. */
+  table?: Table<RecipeTableFeatures, Recipe>;
+  /** Every recipe that matches the search, before filtering. */
+  recipes: Recipe[];
   searchInput: string;
   onSearchChange: (value: string) => void;
-  hasFilters: boolean;
-  clearFilters: () => void;
-  filteredCount: number;
+  filters: RecipeFilters;
+  onFiltersChange: (filters: RecipeFilters) => void;
+  onClear: () => void;
+  resultCount: number;
   totalCount: number;
-  viewMode: "table" | "grid";
-  onViewModeChange: (mode: "table" | "grid") => void;
+  viewMode: RecipeViewMode;
+  onViewModeChange: (mode: RecipeViewMode) => void;
   sorting: SortingState;
   onSortingChange: (sorting: SortingState) => void;
+  onStartSelecting: () => void;
+  onRefresh?: () => void;
 }
 
 export function RecipeTableToolbar({
   table,
+  recipes,
   searchInput,
   onSearchChange,
-  hasFilters,
-  clearFilters,
-  filteredCount,
+  filters,
+  onFiltersChange,
+  onClear,
+  resultCount,
   totalCount,
   viewMode,
   onViewModeChange,
   sorting,
   onSortingChange,
+  onStartSelecting,
+  onRefresh,
 }: RecipeTableToolbarProps) {
-  const tTable = useTranslations("recipeTable");
-  const tCategories = useTranslations("categories");
-  const tSeasons = useTranslations("seasons");
+  const t = useTranslations("recipeTable");
+  const { optionLabel } = useFacetLabels();
+  const isNarrowed = searchInput.trim().length > 0 || filters.length > 0;
+
+  const quickFilters = QUICK_FILTERS.filter(
+    ({ facet, value }) =>
+      getSelectedValues(filters, facet).includes(value) ||
+      recipes.some((recipe) => getFacetValues(recipe, facet).includes(value))
+  );
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder={tTable("searchPlaceholder")}
-          value={searchInput}
-          onChange={(event) => onSearchChange(event.target.value)}
-          className="pl-10"
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            name="recipe-search"
+            autoComplete="off"
+            enterKeyHint="search"
+            aria-label={t("searchLabel")}
+            placeholder={t("searchPlaceholder")}
+            value={searchInput}
+            onChange={(event) => onSearchChange(event.target.value)}
+            className="h-11 bg-card pl-10 pr-11 text-base dark:bg-card md:text-base [&::-webkit-search-cancel-button]:hidden"
+          />
+          {searchInput && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute right-1 top-1"
+              aria-label={t("clearSearch")}
+              onClick={() => onSearchChange("")}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+        <RecipeFilterPanel
+          recipes={recipes}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+          resultCount={resultCount}
         />
       </div>
 
-      {hasFilters && (
+      {quickFilters.length > 0 && (
         <div
-          className="flex flex-wrap items-center gap-2 rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-sm"
-          role="status"
-          aria-live="polite"
+          role="group"
+          aria-label={t("quickFilters")}
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden"
         >
-          <span className="flex items-center gap-1 font-medium text-primary">
-            <Filter className="h-4 w-4" aria-hidden="true" />
-            {tTable("activeFilters")}
-          </span>
-          {searchInput.trim() && (
-            <Badge variant="secondary" className="max-w-full">
-              <span className="truncate">
-                {tTable("searchFilter", { query: searchInput.trim() })}
-              </span>
-            </Badge>
-          )}
-          <span className="text-muted-foreground">
-            {tTable("matchingRecipes", {
-              count: filteredCount,
-              total: totalCount,
-            })}
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={clearFilters}
-            className="ml-auto h-7 px-2"
-          >
-            <X className="mr-1 h-3.5 w-3.5" />
-            {tTable("clear")}
-          </Button>
+          {quickFilters.map(({ facet, value }) => (
+            <FilterChip
+              key={`${facet}-${value}`}
+              label={optionLabel(facet, value)}
+              count={countFacetOptions(recipes, filters, facet).get(value) ?? 0}
+              pressed={getSelectedValues(filters, facet).includes(value)}
+              onToggle={() =>
+                onFiltersChange(toggleRecipeFilter(filters, facet, value))
+              }
+            />
+          ))}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Select
-          value={
-            (table.getColumn("category")?.getFilterValue() as string[])?.join(
-              ","
-            ) || ""
-          }
-          onValueChange={(value) => {
-            const column = table.getColumn("category");
-            if (value && value !== "all") {
-              column?.setFilterValue([value]);
-            } else {
-              column?.setFilterValue(undefined);
-            }
-          }}
-        >
-          <SelectTrigger className="w-[140px]">
-            <SelectValue placeholder={tTable("categoryPlaceholder")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{tTable("allCategories")}</SelectItem>
-            {RECIPE_CATEGORIES.map((category) => (
-              <SelectItem key={category} value={category} className="capitalize">
-                {tCategories(category)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={
-            (table.getColumn("season")?.getFilterValue() as string[])?.join(
-              ","
-            ) || ""
-          }
-          onValueChange={(value) => {
-            const column = table.getColumn("season");
-            if (value && value !== "all") {
-              column?.setFilterValue([value]);
-            } else {
-              column?.setFilterValue(undefined);
-            }
-          }}
-        >
-          <SelectTrigger className="w-[120px]">
-            <SelectValue placeholder={tTable("seasonPlaceholder")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{tTable("allSeasons")}</SelectItem>
-            {RECIPE_SEASONS.map((season) => (
-              <SelectItem key={season} value={season} className="capitalize">
-                {tSeasons(season)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex items-center gap-1">
+        <div className="mr-auto flex shrink-0 items-center">
+          <p role="status" className="text-sm tabular-nums">
+            {isNarrowed
+              ? t("resultCount", { count: resultCount, total: totalCount })
+              : t("recipeCount", { count: totalCount })}
+          </p>
+          {isNarrowed && (
+            <Button
+              variant="ghost"
+              className="h-9 px-0 text-primary hover:text-primary max-sm:w-8 sm:ml-1 sm:px-2"
+              aria-label={t("clearAll")}
+              onClick={onClear}
+            >
+              <X aria-hidden="true" />
+              <span className="hidden sm:inline">{t("clear")}</span>
+            </Button>
+          )}
+        </div>
 
         <Select
           value={getSortKey(sorting)}
           onValueChange={(key) => {
             const option = SORT_OPTIONS.find((o) => o.key === key);
-            if (option) {
-              onSortingChange([{ id: option.id, desc: option.desc }]);
-            }
+            if (option) onSortingChange([{ id: option.id, desc: option.desc }]);
           }}
         >
-          <SelectTrigger className="w-[150px]">
-            <SelectValue placeholder={tTable("sortBy")} />
+          <SelectTrigger
+            aria-label={t("sortBy")}
+            className="min-w-0 cursor-pointer border-transparent bg-transparent px-2 shadow-none hover:bg-accent dark:bg-transparent dark:hover:bg-accent"
+          >
+            <SelectValue placeholder={t("sortBy")} />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="newest">{tTable("sortNewest")}</SelectItem>
-            <SelectItem value="oldest">{tTable("sortOldest")}</SelectItem>
-            <SelectItem value="titleAZ">{tTable("sortTitleAZ")}</SelectItem>
-            <SelectItem value="titleZA">{tTable("sortTitleZA")}</SelectItem>
-            <SelectItem value="lastEaten">{tTable("sortLastEaten")}</SelectItem>
+          <SelectContent align="end">
+            {SORT_OPTIONS.map(({ key }) => (
+              <SelectItem key={key} value={key}>
+                {t(key)}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
 
+        <div
+          role="group"
+          aria-label={t("viewOptions")}
+          className="flex shrink-0 rounded-lg border bg-card p-0.5"
+        >
+          <ViewButton
+            label={t("tileView")}
+            icon={LayoutGrid}
+            pressed={viewMode === "grid"}
+            onClick={() => onViewModeChange("grid")}
+          />
+          <ViewButton
+            label={t("listView")}
+            icon={List}
+            pressed={viewMode === "table"}
+            onClick={() => onViewModeChange("table")}
+          />
+        </div>
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="h-10 w-10 p-0">
-              <Settings className="h-4 w-4" />
-              <span className="sr-only">{tTable("viewOptions")}</span>
+            <Button variant="ghost" size="icon" aria-label={t("moreOptions")}>
+              <Ellipsis aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {table
-              .getAllColumns()
-              .filter((column) => column.getCanHide())
-              .map((column) => {
-                return (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    className="capitalize"
-                    checked={column.getIsVisible()}
-                    onCheckedChange={(value) =>
-                      column.toggleVisibility(!!value)
-                    }
-                  >
-                    {(() => {
-                      switch (column.id) {
-                        case "title":
-                          return tTable("title");
-                        case "category":
-                          return tTable("category");
-                        case "season":
-                          return tTable("season");
-                        case "tags":
-                          return tTable("tags");
-                        case "last_eaten":
-                          return tTable("lastEaten");
-                        case "created_at":
-                          return tTable("created");
-                        case "actions":
-                          return tTable("actions");
-                        default:
-                          return column.id;
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem onSelect={onStartSelecting}>
+              <ListChecks aria-hidden="true" />
+              {t("select")}
+            </DropdownMenuItem>
+            {onRefresh && (
+              <DropdownMenuItem onSelect={onRefresh}>
+                <RefreshCw aria-hidden="true" />
+                {t("refresh")}
+              </DropdownMenuItem>
+            )}
+            {table && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t("columns")}</DropdownMenuLabel>
+                {table
+                  .getAllColumns()
+                  .filter((column) => column.getCanHide())
+                  .map((column) => (
+                    <DropdownMenuCheckboxItem
+                      key={column.id}
+                      checked={column.getIsVisible()}
+                      onCheckedChange={(value) =>
+                        column.toggleVisibility(!!value)
                       }
-                    })()}
-                  </DropdownMenuCheckboxItem>
-                );
-              })}
+                      onSelect={(event) => event.preventDefault()}
+                    >
+                      {t(COLUMN_LABELS[column.id] ?? column.id)}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
-
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            variant={viewMode === "grid" ? "secondary" : "ghost"}
-            size="icon"
-            className="h-10 w-10"
-            aria-pressed={viewMode === "grid"}
-            onClick={() => onViewModeChange("grid")}
-            title={tTable("tileView")}
-          >
-            <LayoutGrid className="h-4 w-4" />
-          </Button>
-          <Button
-            variant={viewMode === "table" ? "secondary" : "ghost"}
-            size="icon"
-            className="h-10 w-10"
-            aria-pressed={viewMode === "table"}
-            onClick={() => onViewModeChange("table")}
-            title={tTable("listView")}
-          >
-            <List className="h-4 w-4" />
-          </Button>
-        </div>
       </div>
     </div>
+  );
+}
+
+function ViewButton({
+  label,
+  icon: Icon,
+  pressed,
+  onClick,
+}: {
+  label: string;
+  icon: typeof List;
+  pressed: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-slot="view-toggle"
+      aria-pressed={pressed}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={cn(
+        "grid size-8 cursor-pointer place-items-center rounded-md outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/60",
+        pressed
+          ? "bg-primary/15 text-primary"
+          : "text-muted-foreground hover:text-foreground"
+      )}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+    </button>
   );
 }
