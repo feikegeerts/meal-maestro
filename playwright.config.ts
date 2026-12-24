@@ -28,7 +28,14 @@ if (process.env.E2E_NEON_AUTH_COOKIE_SECRET) {
   webServerEnv.NEON_AUTH_COOKIE_SECRET =
     process.env.E2E_NEON_AUTH_COOKIE_SECRET;
 }
+const openAIStubURL = `http://127.0.0.1:${defaultPort + 1}`;
 if (process.env.E2E_DATABASE_URL) {
+  // AI answers come from e2e/support/openai-stub.ts, and no mail is ever sent.
+  webServerEnv.OPENAI_API_KEY = "e2e-not-used";
+  webServerEnv.OPENAI_BASE_URL = `${openAIStubURL}/v1`;
+  webServerEnv.RESEND_API_KEY = "e2e-not-used";
+  webServerEnv.RESEND_FROM_EMAIL = "e2e@example.com";
+  webServerEnv.RESEND_REPLY_TO = "e2e@example.com";
   // Recipe deletion constructs ImageService even when a recipe has no image.
   // Default to inert credentials so E2E cannot accidentally touch production R2.
   webServerEnv.R2_ENDPOINT =
@@ -42,6 +49,9 @@ if (process.env.E2E_DATABASE_URL) {
   webServerEnv.R2_PUBLIC_URL =
     process.env.E2E_R2_PUBLIC_URL ?? "https://e2e-r2.invalid";
 }
+
+const next = "node ./node_modules/next/dist/bin/next";
+const address = `--hostname 127.0.0.1 --port ${new URL(baseURL).port || defaultPort}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -84,15 +94,26 @@ export default defineConfig({
   ...(process.env.PLAYWRIGHT_BASE_URL
     ? {}
     : {
-        webServer: {
-          command:
-            `node ./node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port ${new URL(baseURL).port || defaultPort}`,
-          url: `${baseURL}/nl/`,
-          // Never reuse a developer server when authenticated tests target the
-          // dedicated E2E database; it may have been started with prod env.
-          reuseExistingServer: !process.env.CI && !process.env.E2E_DATABASE_URL,
-          timeout: 120_000,
-          env: webServerEnv,
-        },
+        webServer: [
+          {
+            command: `node e2e/support/openai-stub.ts ${defaultPort + 1}`,
+            url: openAIStubURL,
+            reuseExistingServer: !process.env.CI,
+          },
+          {
+            // CI tests the production build; compiling pages on demand is too
+            // slow there for the navigation timeouts.
+            command: process.env.CI
+              ? `${next} build --webpack && ${next} start ${address}`
+              : `${next} dev --webpack ${address}`,
+            url: `${baseURL}/nl/`,
+            // Never reuse a developer server when authenticated tests target the
+            // dedicated E2E database; it may have been started with prod env.
+            reuseExistingServer:
+              !process.env.CI && !process.env.E2E_DATABASE_URL,
+            timeout: process.env.CI ? 300_000 : 120_000,
+            env: webServerEnv,
+          },
+        ],
       }),
 });

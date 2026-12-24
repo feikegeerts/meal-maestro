@@ -48,16 +48,8 @@ jobs:
           E2E_NEON_AUTH_COOKIE_SECRET: ${{ secrets.E2E_NEON_AUTH_COOKIE_SECRET }}
           TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
           TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
-      - name: Upload Playwright report and traces
-        if: ${{ always() && vars.E2E_ENABLED == 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-results
-          path: |
-            playwright-report/
-            test-results/
-          if-no-files-found: ignore
-          retention-days: 14
+      # No report or trace upload: artifacts of a public repository are public,
+      # and a trace of the login contains the test account's password.
 
   deploy-preview:
     name: Deploy Preview

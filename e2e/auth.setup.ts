@@ -2,20 +2,12 @@ import { expect, test as setup } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { sampleRecipes } from "./fixtures/sample-recipes";
+import {
+  missingEnvironment,
+  missingEnvironmentMessage,
+} from "./support/environment";
 
 const authFile = path.resolve(process.cwd(), "playwright/.auth/user.json");
-const requiredEnvironment = [
-  "TEST_USER_EMAIL",
-  "TEST_USER_PASSWORD",
-  "E2E_DATABASE_URL",
-  "E2E_NEON_AUTH_BASE_URL",
-  "E2E_NEON_AUTH_COOKIE_SECRET",
-] as const;
-
-const missingEnvironment = requiredEnvironment.filter(
-  (key) => !process.env[key],
-);
-
 setup("sign in to the isolated E2E account", async ({ page }) => {
   setup.setTimeout(90_000);
   if (process.env.CI && missingEnvironment.length > 0) {
@@ -24,10 +16,7 @@ setup("sign in to the isolated E2E account", async ({ page }) => {
     );
   }
 
-  setup.skip(
-    missingEnvironment.length > 0,
-    `Authenticated E2E requires: ${missingEnvironment.join(", ")}`,
-  );
+  setup.skip(missingEnvironment.length > 0, missingEnvironmentMessage);
 
   await page.goto("/nl/login");
   await page.locator('input[type="email"]').fill(process.env.TEST_USER_EMAIL!);
