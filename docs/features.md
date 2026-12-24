@@ -45,8 +45,12 @@ This document provides an exhaustive list of all implemented features in the Mea
 - Occasion filtering (Christmas, Easter, birthday, etc. - 8 occasions)
 - Characteristic filtering (easy, quick, budget, healthy, light)
 - Multi-criteria filtering with overlap queries
-- Real-time search with debouncing (300ms)
-- Recipe pagination (10-50 recipes per page)
+- Quick filters and a filter panel with the number of recipes per option
+- Real-time search
+- Sort by what was not eaten for a while
+- Illustration of the dish for recipes without a photo
+- Cooking mode: keeps the screen on, tap ingredients and steps to check them off
+- Add a photo while creating a recipe
 - Sortable columns in recipe table
 - Column visibility controls
 - Row selection with keyboard and mouse support
