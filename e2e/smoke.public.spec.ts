@@ -21,26 +21,12 @@ test("homepage heading fades in", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("installed app gives iOS a solid colour for the status bar", async ({ page }) => {
+test("iOS gets a solid colour for the status bar", async ({ page }) => {
   await page.goto("/nl/");
-  const strip = page.locator(".status-bar-strip");
-  await expect(strip).toBeHidden();
-
-  // Browsers cannot emulate an installed app, so apply its media query everywhere.
-  await page.evaluate(() => {
-    const visit = (rules: CSSRuleList) => {
-      for (const rule of rules) {
-        if (rule instanceof CSSMediaRule && rule.cssText.includes(".status-bar-strip")) {
-          rule.media.mediaText = "all";
-        } else if (rule instanceof CSSGroupingRule) {
-          visit(rule.cssRules);
-        }
-      }
-    };
-    for (const sheet of document.styleSheets) visit(sheet.cssRules);
-  });
 
   // Without these exact conditions iOS blurs the top of the navigation again.
+  const strip = page.locator(".status-bar-strip");
+  await expect(strip).toHaveCSS("display", "block");
   await expect(strip).toHaveCSS("position", "fixed");
   await expect(strip).toHaveCSS("background-clip", "text");
   await expect(strip).toHaveCSS("pointer-events", "none");

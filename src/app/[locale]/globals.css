@@ -449,21 +449,17 @@
    * colour instead when a fixed, full-width element with a background colour
    * sits at the top edge. It reads the colour from the CSS of elements taller
    * than 10px, so clipping the background to text keeps the strip invisible.
+   *
+   * Do not limit this to display-mode: standalone. Without a readable manifest,
+   * such as behind the preview login, iOS reports an installed app as browser.
    */
   .status-bar-strip {
-    display: none;
-  }
-
-  @media (display-mode: standalone) {
-    .status-bar-strip {
-      display: block;
-      position: fixed;
-      inset: 0 0 auto;
-      z-index: 2147483647;
-      height: 11px;
-      pointer-events: none;
-      background-color: var(--nav);
-      background-clip: text;
-    }
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 2147483647;
+    height: 11px;
+    pointer-events: none;
+    background-color: var(--nav);
+    background-clip: text;
   }
 }
