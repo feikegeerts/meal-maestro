@@ -244,7 +244,7 @@ Any test that transitively imports `@/db` must mock it to prevent Neon from conn
 - **Platform**: Vercel
 - **AI chat route** has a 60s max duration (configured in `vercel.json`)
 - **Branch strategy**:
-  - `preview` → auto-deploys to Vercel preview environment on push
+  - `preview` → auto-deploys to Vercel preview environment on push, always available at `https://meal-maestro-preview.vercel.app`
   - `main` → production after the `preview` → `main` pull request is merged
 - **DB migrations**: run separately via `pnpm db:migrate` or `pnpm db:migrate:prod`
 
