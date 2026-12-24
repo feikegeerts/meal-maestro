@@ -106,8 +106,8 @@
 
   /* Logo */
   --logo-letter: var(--primary);
-  --logo-ribbon: oklch(0.79 0.164 73);
-  --logo-fold: oklch(0.65 0.145 66);
+  --logo-ribbon: oklch(0.71 0.154 34);
+  --logo-fold: oklch(0.59 0.148 34);
 }
 
 .dark {
@@ -162,8 +162,8 @@
 
   /* Logo */
   --logo-letter: oklch(0.97 0.031 85);
-  --logo-ribbon: oklch(0.81 0.165 75);
-  --logo-fold: oklch(0.69 0.153 66);
+  --logo-ribbon: oklch(0.78 0.127 35);
+  --logo-fold: oklch(0.66 0.139 34);
 }
 
 @layer base {
