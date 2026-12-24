@@ -255,7 +255,7 @@ Only needed if you want the app online. You can develop locally without Vercel.
 5. **Important:** add your deployed origin to Neon Auth trusted domains, otherwise sign-in fails with an `Invalid origin` error. In the Neon Console open the project's Auth/Better Auth settings for the branch and add `https://<your-project>.vercel.app` under Domains/Trusted domains. Localhost is pre-approved automatically.
 6. If you use a Google login, also add the production URL to the Google OAuth client's Authorized JavaScript origins if Google asks for it. The redirect URI remains `{NEON_AUTH_BASE_URL}/callback/google`.
 7. Vercel preview deployments use a different URL each time; add preview domains as trusted domains in Neon Auth (or disable preview deployments / use a stable domain) if sign-in on previews matters.
-8. GitHub Actions in this repo run tests on pushes/PRs. The deploy/release jobs are guarded to the original upstream repository; for your own deployment use Vercel's Git integration (or set up your own Vercel secrets and remove the repository guard).
+8. GitHub Actions in this repo run tests on pushes/PRs. The deploy/release jobs are guarded to the original upstream repository; for your own deployment use Vercel's Git integration (or set up your own Vercel secrets and remove the repository guard). `vercel.json` turns Git deployments off for a branch named `preview`, because upstream deploys that branch through GitHub Actions; remove that entry if you want Vercel to deploy your own `preview` branch.
 
 ---
 
