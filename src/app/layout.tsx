@@ -20,6 +20,12 @@ const geistMono = Geist_Mono({
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://meal-maestro.com";
 
+// Preview installs as "MM Preview" with its own icon, next to the real app.
+// iOS fetches icons without the Vercel login, so this one is served by GitHub.
+const IS_PREVIEW = process.env.VERCEL_ENV === "preview";
+const PREVIEW_ICON_URL =
+  "https://raw.githubusercontent.com/feikegeerts/meal-maestro/preview/.github/preview-icon.png";
+
 export const metadata: Metadata = {
   title: {
     default: "Meal Maestro - AI-Powered Recipe Management App",
@@ -37,13 +43,12 @@ export const metadata: Metadata = {
       { url: "/favicon.ico", sizes: "48x48" },
       { url: "/favicon.svg", type: "image/svg+xml" },
     ],
-    apple: {
-      url: "/apple-touch-icon.png",
-      sizes: "180x180",
-      type: "image/png",
-    },
+    apple: IS_PREVIEW
+      ? { url: PREVIEW_ICON_URL, sizes: "512x512", type: "image/png" }
+      : { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
   },
-  manifest: "/manifest.json",
+  manifest: IS_PREVIEW ? "/manifest-preview.json" : "/manifest.json",
+  other: IS_PREVIEW ? { "apple-mobile-web-app-title": "MM Preview" } : {},
   openGraph: {
     type: "website",
     locale: "en_US",

@@ -1,0 +1,18 @@
+{
+  "name": "Meal Maestro Preview",
+  "short_name": "MM Preview",
+  "description": "Preview version of Meal Maestro",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2f7434",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/feikegeerts/meal-maestro/preview/.github/preview-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
