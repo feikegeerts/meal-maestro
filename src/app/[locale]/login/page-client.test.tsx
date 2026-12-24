@@ -58,10 +58,6 @@ vi.mock("@/components/ui/page-wrapper", () => ({
   PageWrapper: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 
-vi.mock("@/components/ui/chef-hat-icon", () => ({
-  ChefHatIcon: () => <div data-testid="chef-hat" />,
-}));
-
 describe("LoginPage post-login routing", () => {
   beforeEach(() => {
     authState.user = null;

@@ -18,7 +18,7 @@ import {
   Filter,
   Utensils,
 } from "lucide-react";
-import { ChefHatIcon } from "@/components/ui/chef-hat-icon";
+import { Logo } from "@/components/ui/logo";
 import {
   ScrollAnimation,
   FloatingElement,
@@ -62,11 +62,7 @@ function HomeContent() {
           <div className="relative z-10 container mx-auto px-4 text-center">
             <FloatingElement amplitude={8} duration={4} delay={0}>
               <div className="flex items-center justify-center mb-8">
-                <ChefHatIcon
-                  className="h-20 w-20 md:h-24 md:w-24 text-primary"
-                  width={96}
-                  height={96}
-                />
+                <Logo className="h-20 md:h-24" />
               </div>
             </FloatingElement>
 

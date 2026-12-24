@@ -17,6 +17,7 @@ import {
   ArrowLeft,
   Calendar,
   CalendarDays,
+  ChefHat,
   Clock,
   Edit,
   Loader2,
@@ -35,7 +36,6 @@ import {
   Utensils,
   X,
 } from "lucide-react";
-import { ChefHatIcon } from "@/components/ui/chef-hat-icon";
 import type {
   Recipe,
   RecipeCategory,
@@ -439,7 +439,7 @@ export function RecipeDetailView({
 
                 <div className="flex flex-wrap items-center gap-3 header-meta-row">
                   <div className="flex items-center gap-2 text-muted-foreground">
-                    <ChefHatIcon className="h-4 w-4" width={16} height={16} />
+                    <ChefHat className="h-4 w-4" />
                     <span className="text-sm capitalize">
                       {translateCategory(recipe.category as RecipeCategory)}
                     </span>
