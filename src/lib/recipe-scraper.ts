@@ -1,5 +1,3 @@
-import { promisify } from "util";
-import { lookup } from "dns";
 import {
   sanitizeText as extSanitizeText,
   sanitizeUrl as extSanitizeUrl,
@@ -15,6 +13,7 @@ import {
   resetCircuitBreaker,
 } from "@/lib/scraper/circuit-breaker";
 import { ScrapeResult } from "@/lib/scraper/types";
+import { getSafeUrl } from "@/lib/scraper/url-guard";
 
 export class RecipeScraper {
   private static debug =
@@ -29,15 +28,14 @@ export class RecipeScraper {
   private static readonly USER_AGENT = "MealMaestro-RecipeBot/1.0";
   private static readonly TIMEOUT_MS = 8000; // Reduce to 8s to allow time for AI processing
   private static readonly MAX_SIZE_BYTES = 1 * 1024 * 1024; // 1MB (reduced from 5MB for security)
-  private static readonly dnsLookup = promisify(lookup);
-  private static readonly MAX_REDIRECTS = 3;
+  private static readonly MAX_REDIRECTS = 5;
 
   static async scrapeRecipe(url: string): Promise<ScrapeResult> {
     this.log("Starting recipe scrape", { url });
     try {
       // Validate URL
       this.log("Validating URL...");
-      const validatedUrl = await this.validateUrl(url);
+      const validatedUrl = await getSafeUrl(url);
       if (!validatedUrl) {
         this.log("URL validation failed", { original: url });
         return {
@@ -139,108 +137,28 @@ export class RecipeScraper {
     }
   }
 
-  private static async validateUrl(url: string): Promise<string | null> {
-    try {
-      const urlObj = new URL(url);
-
-      // Only allow HTTP/HTTPS
-      if (!["http:", "https:"].includes(urlObj.protocol)) {
-        return null;
+  /**
+   * Follows redirects one by one, because a public page can redirect to an
+   * internal address and fetch would follow that without checking it.
+   */
+  private static async fetchFollowingRedirects(
+    url: string,
+    init: RequestInit
+  ): Promise<Response> {
+    let currentUrl = url;
+    for (let hop = 0; hop <= this.MAX_REDIRECTS; hop++) {
+      const response = await fetch(currentUrl, { ...init, redirect: "manual" });
+      const location = response.headers.get("location");
+      if (![301, 302, 303, 307, 308].includes(response.status) || !location) {
+        return response;
       }
 
-      const hostname = urlObj.hostname;
-
-      // Block localhost variants (IPv4 and IPv6)
-      if (
-        hostname === "localhost" ||
-        hostname === "::1" ||
-        hostname === "::ffff:127.0.0.1" ||
-        hostname.startsWith("127.") ||
-        hostname.includes(".local")
-      ) {
-        return null;
-      }
-
-      // Block private IP ranges
-      if (
-        hostname.startsWith("10.") ||
-        hostname.startsWith("192.168.") ||
-        this.isPrivateIPRange172(hostname) ||
-        this.isLinkLocalAddress(hostname)
-      ) {
-        return null;
-      }
-
-      // Block cloud metadata endpoints
-      if (
-        hostname === "169.254.169.254" ||
-        hostname === "metadata.google.internal" ||
-        hostname.endsWith(".metadata.google.internal")
-      ) {
-        return null;
-      }
-
-      // DNS resolution validation to prevent DNS rebinding attacks
-      if (!this.isIPAddress(hostname)) {
-        try {
-          const resolvedAddress = await this.dnsLookup(hostname);
-          if (
-            resolvedAddress &&
-            this.isPrivateOrLocalIP(resolvedAddress.address)
-          ) {
-            return null;
-          }
-        } catch {
-          // DNS resolution failed, allow it to fail naturally in fetch
-        }
-      } else {
-        // Direct IP access - validate the IP itself
-        if (this.isPrivateOrLocalIP(hostname)) {
-          return null;
-        }
-      }
-
-      return urlObj.toString();
-    } catch {
-      return null;
+      await response.body?.cancel();
+      const nextUrl = await getSafeUrl(new URL(location, currentUrl).toString());
+      if (!nextUrl) throw new Error("Invalid URL: redirect target is blocked");
+      currentUrl = nextUrl;
     }
-  }
-
-  private static isIPAddress(hostname: string): boolean {
-    // Simple IPv4 regex
-    const ipv4Regex = /^(\d{1,3}\.){3}\d{1,3}$/;
-    // Simple IPv6 regex (basic check)
-    const ipv6Regex = /^([0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}$/;
-
-    return ipv4Regex.test(hostname) || ipv6Regex.test(hostname);
-  }
-
-  private static isPrivateOrLocalIP(ip: string): boolean {
-    // Check for private/local IP ranges
-    return (
-      ip.startsWith("127.") ||
-      ip.startsWith("10.") ||
-      ip.startsWith("192.168.") ||
-      this.isPrivateIPRange172(ip) ||
-      this.isLinkLocalAddress(ip) ||
-      ip === "::1" ||
-      ip === "::ffff:127.0.0.1" ||
-      ip === "169.254.169.254"
-    );
-  }
-
-  private static isPrivateIPRange172(hostname: string): boolean {
-    const parts = hostname.split(".");
-    if (parts.length !== 4 || parts[0] !== "172") {
-      return false;
-    }
-
-    const secondOctet = parseInt(parts[1], 10);
-    return !isNaN(secondOctet) && secondOctet >= 16 && secondOctet <= 31;
-  }
-
-  private static isLinkLocalAddress(hostname: string): boolean {
-    return hostname.startsWith("169.254.");
+    throw new Error("Too many redirects");
   }
 
   private static async fetchPage(url: string): Promise<string> {
@@ -255,7 +173,7 @@ export class RecipeScraper {
     try {
       let response: Response;
       try {
-        response = await fetch(url, {
+        response = await this.fetchFollowingRedirects(url, {
           headers: requestHeaders,
           signal: controller.signal,
         });
@@ -263,7 +181,9 @@ export class RecipeScraper {
         // In some environments (e.g. jsdom in tests) the AbortSignal type doesn't
         // match the fetch implementation's expected type. Retry without the signal.
         if (err instanceof TypeError && String(err).includes("AbortSignal")) {
-          response = await fetch(url, { headers: requestHeaders });
+          response = await this.fetchFollowingRedirects(url, {
+            headers: requestHeaders,
+          });
         } else {
           throw err;
         }
