@@ -3,9 +3,17 @@ name: CI/CD
 on:
   push:
     branches: [main, preview]
+  # Not for main: the preview -> main pull request reuses the CI result of the
+  # push to preview, which is the same commit.
   pull_request:
-    branches: [main, preview]
+    branches: [preview]
   workflow_dispatch:
+
+# A newer push replaces a run that is still busy, so an older build can never
+# overwrite the fixed preview URL. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
