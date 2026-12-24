@@ -101,7 +101,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm dlx vercel@latest pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
       - run: pnpm dlx vercel@latest build --token=${{ secrets.VERCEL_TOKEN }}
-      - run: pnpm dlx vercel@latest deploy --prebuilt --archive=tgz --token=${{ secrets.VERCEL_TOKEN }}
+      # Every deployment gets its own URL; the alias gives preview a fixed one,
+      # which is the origin that Neon Auth trusts.
+      - name: Deploy and update the fixed preview URL
+        run: |
+          url="$(pnpm dlx vercel@latest deploy --prebuilt --archive=tgz --token=${{ secrets.VERCEL_TOKEN }})"
+          pnpm dlx vercel@latest alias set "$url" meal-maestro-preview.vercel.app --scope="$VERCEL_ORG_ID" --token=${{ secrets.VERCEL_TOKEN }}
 
   deploy-production:
     name: Deploy Production
