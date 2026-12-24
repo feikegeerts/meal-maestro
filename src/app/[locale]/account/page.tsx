@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { PageLoading } from "@/components/ui/page-loading";
 import { Settings, Trash2, AlertTriangle, Shield, Cog } from "lucide-react";
 import { DeleteAccountModal } from "@/components/settings/delete-account-modal";
 import { LanguagePreferenceSetting } from "@/components/settings/language-preference-setting";
@@ -22,20 +23,20 @@ import { PartnerSharingSection } from "@/components/settings/partner-sharing-sec
 
 export default function AccountPage() {
   const t = useTranslations("account");
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   // Handle redirect in useEffect to avoid rendering during render cycle
   useEffect(() => {
-    if (!user) {
+    if (!loading && !user) {
       router.push("/");
     }
-  }, [user, router]);
+  }, [user, loading, router]);
 
-  // Show loading or nothing while redirecting
+  // The session is unknown right after a refresh; show nothing while redirecting
   if (!user) {
-    return null;
+    return loading ? <PageLoading /> : null;
   }
 
   return (
