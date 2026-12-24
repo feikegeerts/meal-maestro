@@ -22,7 +22,7 @@ export default function PrivacyPolicyPage() {
               </Button>
             </Link>
             <div className="flex items-center gap-2">
-              <Logo className="h-6" />
+              <Logo className="h-7" />
               <span className="font-semibold text-lg">Meal Maestro</span>
             </div>
           </div>

@@ -8,11 +8,13 @@ interface LogoProps {
  * The Meal Maestro mark: an m whose last leg is a bookmark ribbon.
  * Colours come from the --logo-* tokens, so it follows the active theme.
  * It always sits next to the name or a title, hence decorative.
+ * The box has as much room above the letter as the ribbon hangs below it, so
+ * `items-center` lines up the middle of the letter with the text.
  */
 export function Logo({ className }: LogoProps) {
   return (
     <svg
-      viewBox="99 112 314 304"
+      viewBox="99 58 314 358"
       aria-hidden="true"
       focusable="false"
       className={cn("w-auto shrink-0", className)}

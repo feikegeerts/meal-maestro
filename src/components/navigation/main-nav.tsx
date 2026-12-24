@@ -156,8 +156,7 @@ export function MainNav() {
         <div className="flex h-16 items-center justify-between">
           {/* Logo and Brand */}
           <Link href="/" className="flex items-center space-x-2">
-            {/* Raised so the letter stands on the text baseline and only the ribbon hangs below it */}
-            <Logo className="h-7 -translate-y-0.5" />
+            <Logo className="h-8" />
             <span className="text-xl font-bold">Meal Maestro</span>
           </Link>
 
@@ -385,7 +384,7 @@ export function MainNav() {
               <SheetContent side="right" className="w-[300px] sm:w-[400px]">
                 <SheetHeader>
                   <SheetTitle className="flex items-center space-x-2">
-                    <Logo className="h-6" />
+                    <Logo className="h-7" />
                     <span>{t('navigation')}</span>
                   </SheetTitle>
                 </SheetHeader>

@@ -103,7 +103,7 @@ function LoginContent() {
             {/* Header */}
             <div className="text-center lg:text-left space-y-4">
               <div className="flex items-center justify-center lg:justify-start">
-                <Logo className="h-14 md:h-16" />
+                <Logo className="h-16 md:h-19" />
               </div>
               <div className="space-y-3 lg:space-y-4">
                 <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-foreground leading-tight">

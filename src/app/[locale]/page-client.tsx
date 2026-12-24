@@ -62,7 +62,7 @@ function HomeContent() {
           <div className="relative z-10 container mx-auto px-4 text-center">
             <FloatingElement amplitude={8} duration={4} delay={0}>
               <div className="flex items-center justify-center mb-8">
-                <Logo className="h-20 md:h-24" />
+                <Logo className="h-24 md:h-28" />
               </div>
             </FloatingElement>
 
