@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ interface AddItemBarProps {
 export function AddItemBar({ onAdd }: AddItemBarProps) {
   const t = useTranslations("shoppingList");
   const [value, setValue] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,11 +28,14 @@ export function AddItemBar({ onAdd }: AddItemBarProps) {
       unit: parsed.unit,
     });
     setValue("");
+    // iOS only keeps the keyboard open when this runs directly in the tap
+    inputRef.current?.focus();
   };
 
   return (
     <form onSubmit={handleSubmit} className="flex gap-2">
       <Input
+        ref={inputRef}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder={t("addPlaceholder")}
@@ -44,7 +48,7 @@ export function AddItemBar({ onAdd }: AddItemBarProps) {
         type="submit"
         disabled={!value.trim()}
         // Keep the focus in the text field, so the phone keyboard stays open
-        onPointerDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()}
         size="icon"
         className="size-11"
         aria-label="Add item"
