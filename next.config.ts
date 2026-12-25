@@ -40,6 +40,10 @@ const withSerwist = withSerwistInit({
   cacheOnNavigation: true,
   // A reload would interrupt sending the changes that were made offline
   reloadOnOnline: false,
+  // The app only works offline once every stored file has been downloaded, so
+  // leave out the homepage videos (7 MB) and the empty scripts of API routes
+  globPublicPatterns: ["*", "!(video)/**"],
+  exclude: [/^static\/chunks\/app\/api\//],
   // Store the shopping list page together with the scripts of the same build
   manifestTransforms: [
     async (manifest) => ({
