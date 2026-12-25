@@ -95,3 +95,38 @@ test("add, check, uncheck, and delete a shopping-list item", async ({ page }) =>
     }
   }
 });
+
+test("fits a small phone and shows changes made elsewhere", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const item = (id: string, name: string, checked: boolean) => ({
+    id, name, checked, user_id: "", amount: null, unit: null, notes: null,
+    recipe_id: null, sort_order: 0, created_at: "", updated_at: "",
+  });
+  const items = [
+    item("open", "Hottentottententententoonstellingsthee", false),
+    item("done", "Melk", true),
+  ];
+  // A fixed list: no other rows can influence the layout or get changed
+  await page.route("**/api/shopping-list", (route) => route.fulfill({ json: items }));
+
+  await page.goto("/nl/shopping-list");
+  await expect(page.getByText(items[0].name)).toBeVisible({ timeout: 30_000 });
+  for (const name of ["Alles wissen", "Verwijder afgevinkt", "Add item"]) {
+    const box = await page.getByRole("button", { name, exact: true }).boundingBox();
+    expect(box, name).not.toBeNull();
+    expect(box!.x, name).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width, name).toBeLessThanOrEqual(320);
+    expect(box!.height, name).toBeGreaterThanOrEqual(44);
+  }
+  const titleOverflow = await page
+    .getByRole("heading", { name: "Boodschappenlijst", exact: true })
+    .evaluate((title) => title.scrollWidth - title.clientWidth);
+  expect(titleOverflow, "title runs under the button").toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+
+  items.push(item("partner", "Eieren van je partner", false));
+  await expect(page.getByText("Eieren van je partner")).toBeVisible({ timeout: 15_000 });
+});

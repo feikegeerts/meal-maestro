@@ -9,10 +9,9 @@ import { useTranslations } from "next-intl";
 
 interface AddItemBarProps {
   onAdd: (item: { name: string; amount: number | null; unit: string | null }) => void;
-  disabled?: boolean;
 }
 
-export function AddItemBar({ onAdd, disabled }: AddItemBarProps) {
+export function AddItemBar({ onAdd }: AddItemBarProps) {
   const t = useTranslations("shoppingList");
   const [value, setValue] = useState("");
 
@@ -36,12 +35,21 @@ export function AddItemBar({ onAdd, disabled }: AddItemBarProps) {
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder={t("addPlaceholder")}
-        disabled={disabled}
-        className="flex-1"
+        className="h-11 flex-1"
+        autoComplete="off"
+        enterKeyHint="done"
         aria-label="New shopping list item"
       />
-      <Button type="submit" disabled={disabled || !value.trim()} size="icon" aria-label="Add item">
-        <Plus className="h-4 w-4" />
+      <Button
+        type="submit"
+        disabled={!value.trim()}
+        // Keep the focus in the text field, so the phone keyboard stays open
+        onPointerDown={(e) => e.preventDefault()}
+        size="icon"
+        className="size-11"
+        aria-label="Add item"
+      >
+        <Plus className="size-5" />
       </Button>
     </form>
   );

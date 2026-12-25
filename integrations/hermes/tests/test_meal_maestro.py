@@ -29,6 +29,12 @@ class ClientTests(unittest.TestCase):
             def do_PUT(self):
                 self.respond()
 
+            def do_POST(self):
+                self.respond()
+
+            def do_PATCH(self):
+                self.respond()
+
             def respond(self):
                 owner.calls.append({
                     "method": self.command, "path": self.path,
@@ -89,6 +95,32 @@ class ClientTests(unittest.TestCase):
         result = self.run_client("mark-eaten", RECIPE_ID, "--date", "2026-01-01")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(self.calls[0]["body"]), {"date": "2026-01-01"})
+
+    def test_shopping_list(self):
+        result = self.run_client("shopping-list")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.calls[0]["method"], self.calls[0]["path"]), ("GET", "/api/agent/v1/shopping-list"))
+
+    def test_shopping_add_sends_names_amounts_and_units(self):
+        result = self.run_client("shopping-add", "--item", "verse melk", "--item", "bloem", "0,5", "kg")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.calls[0]["method"], self.calls[0]["path"]), ("POST", "/api/agent/v1/shopping-list"))
+        self.assertEqual(json.loads(self.calls[0]["body"]), {"items": [
+            {"name": "verse melk"}, {"name": "bloem", "amount": 0.5, "unit": "kg"},
+        ]})
+
+    def test_shopping_add_rejects_unquoted_names(self):
+        for words in (["verse", "melk"], ["een", "2", "l", "pak"]):
+            with self.subTest(words=words):
+                self.assertEqual(self.run_client("shopping-add", "--item", *words).returncode, 2)
+        self.assertEqual(self.calls, [])
+
+    def test_shopping_check_and_undo(self):
+        self.assertEqual(self.run_client("shopping-check", RECIPE_ID).returncode, 0)
+        self.assertEqual(self.run_client("shopping-check", RECIPE_ID, "--undo").returncode, 0)
+        self.assertEqual([json.loads(call["body"]) for call in self.calls], [{"checked": True}, {"checked": False}])
+        self.assertEqual({(call["method"], call["path"]) for call in self.calls},
+                         {("PATCH", "/api/agent/v1/shopping-list/" + RECIPE_ID)})
 
     def test_never_follows_redirects_with_credentials(self):
         self.status = 302
