@@ -18,11 +18,25 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def recipe_id(value):
+def item_id(value):
     try:
         return str(uuid.UUID(value))
     except ValueError:
-        raise argparse.ArgumentTypeError("Recipe ID must be a UUID") from None
+        raise argparse.ArgumentTypeError("ID must be a UUID") from None
+
+
+def shopping_item(parser, values):
+    if len(values) > 3:
+        parser.error("--item takes NAME [AMOUNT [UNIT]]; quote names with spaces")
+    item = {"name": values[0]}
+    if len(values) > 1:
+        try:
+            item["amount"] = float(values[1].replace(",", "."))
+        except ValueError:
+            parser.error("AMOUNT must be a number; quote names with spaces")
+    if len(values) > 2:
+        item["unit"] = values[2]
+    return item
 
 
 def main():
@@ -36,10 +50,17 @@ def main():
     listing.add_argument("--sort", choices=["last_eaten_asc", "last_eaten_desc", "title", "newest"])
     listing.add_argument("--limit", type=int)
     listing.add_argument("--offset", type=int)
-    commands.add_parser("get").add_argument("id", type=recipe_id)
+    commands.add_parser("get").add_argument("id", type=item_id)
     eaten = commands.add_parser("mark-eaten")
-    eaten.add_argument("id", type=recipe_id)
+    eaten.add_argument("id", type=item_id)
     eaten.add_argument("--date")
+    commands.add_parser("shopping-list")
+    adding = commands.add_parser("shopping-add")
+    adding.add_argument("--item", action="append", nargs="+", required=True,
+                        metavar=("NAME", "AMOUNT UNIT"), help="NAME [AMOUNT [UNIT]]; repeatable")
+    checking = commands.add_parser("shopping-check")
+    checking.add_argument("id", type=item_id)
+    checking.add_argument("--undo", action="store_true", help="put the item back on the list")
     args = parser.parse_args()
 
     origin = os.environ.get("MEAL_MAESTRO_URL", "").rstrip("/")
@@ -59,6 +80,16 @@ def main():
         values = {key: value for key, value in vars(args).items()
                   if key != "command" and value is not None}
         path += "?" + urllib.parse.urlencode(values)
+    elif args.command.startswith("shopping-"):
+        path = "/api/agent/v1/shopping-list"
+        if args.command == "shopping-add":
+            method = "POST"
+            items = [shopping_item(parser, values) for values in args.item]
+            body = json.dumps({"items": items}).encode("utf-8")
+        elif args.command == "shopping-check":
+            path += "/" + args.id
+            method = "PATCH"
+            body = json.dumps({"checked": not args.undo}).encode("utf-8")
     else:
         path += "/" + args.id
         if args.command == "mark-eaten":

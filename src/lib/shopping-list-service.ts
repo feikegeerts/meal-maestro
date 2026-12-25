@@ -261,9 +261,13 @@ export async function clearAll(userId: string): Promise<void> {
 // Task 6: addFromRecipe — merge logic
 // ---------------------------------------------------------------------------
 
+/**
+ * Adds ingredients and merges them with open items of the same name. Pass null
+ * as recipeId for items that do not come from a recipe.
+ */
 export async function addFromRecipe(
   userId: string,
-  recipeId: string,
+  recipeId: string | null,
   ingredients: AddFromRecipeIngredient[],
 ): Promise<AddFromRecipeResponse> {
   const condition = await householdCondition(userId);

@@ -1028,7 +1028,7 @@
   "shoppingList": {
     "title": "Boodschappenlijst",
     "navLabel": "Boodschappen",
-    "addPlaceholder": "Voeg een item toe... (bijv. 2 uien, 500g bloem)",
+    "addPlaceholder": "Bijv. 2 uien of 500 g bloem",
     "emptyTitle": "Je boodschappenlijst is leeg.",
     "emptyDescription": "Voeg items toe hierboven of vanuit een recept.",
     "done": "Klaar",

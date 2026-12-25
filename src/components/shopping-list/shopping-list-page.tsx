@@ -22,7 +22,8 @@ import { toast } from "sonner";
 
 import { ShoppingListItemRow } from "@/components/shopping-list/shopping-list-item";
 import { AddItemBar } from "@/components/shopping-list/add-item-bar";
-import { ClearActions } from "@/components/shopping-list/clear-actions";
+import { ClearAllButton } from "@/components/shopping-list/clear-all-button";
+import { Button } from "@/components/ui/button";
 import {
   useShoppingListQuery,
   useAddFreeformItemMutation,
@@ -135,37 +136,25 @@ export function ShoppingListPage() {
     });
   };
 
-  // Reorder excluded — it's optimistic and shouldn't disable the UI
-  const isMutating =
-    addItem.isPending ||
-    toggleItem.isPending ||
-    deleteItem.isPending ||
-    clearChecked.isPending ||
-    clearAll.isPending;
-
   const hasItems = items.length > 0;
   const hasChecked = checkedItems.length > 0;
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-2xl">
+    <div className="container mx-auto px-4 py-5 sm:py-8 max-w-2xl">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <ShoppingCart className="h-8 w-8 text-primary" />
-          <h1 className="text-3xl font-bold text-foreground">{t("title")}</h1>
+      <div className="flex min-h-11 items-center justify-between gap-3 mb-4 sm:mb-6">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <ShoppingCart className="hidden size-7 shrink-0 text-primary min-[360px]:block sm:size-8" />
+          <h1 className="min-w-0 text-xl font-bold text-foreground min-[360px]:text-2xl sm:text-3xl">
+            {t("title")}
+          </h1>
         </div>
-        <ClearActions
-          hasChecked={hasChecked}
-          hasItems={hasItems}
-          onClearChecked={handleClearChecked}
-          onClearAll={handleClearAll}
-          disabled={isMutating}
-        />
+        {hasItems && <ClearAllButton onClearAll={handleClearAll} />}
       </div>
 
       {/* Add item bar */}
-      <div className="mb-6">
-        <AddItemBar onAdd={handleAdd} disabled={isMutating} />
+      <div className="mb-4 sm:mb-6">
+        <AddItemBar onAdd={handleAdd} />
       </div>
 
       {/* Loading state */}
@@ -218,19 +207,28 @@ export function ShoppingListPage() {
 
       {/* Checked / Done section */}
       {!isLoading && hasChecked && (
-        <div className={cn("mt-6", uncheckedItems.length > 0 && "mt-6")}>
-          <button
-            onClick={() => setCheckedSectionOpen((prev) => !prev)}
-            className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors mb-2 w-full text-left"
-            aria-expanded={checkedSectionOpen}
-          >
-            {checkedSectionOpen ? (
-              <ChevronDown className="h-4 w-4" />
-            ) : (
-              <ChevronRight className="h-4 w-4" />
-            )}
-            {t("done")} ({checkedItems.length})
-          </button>
+        <div className={cn(uncheckedItems.length > 0 && "mt-6")}>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <button
+              onClick={() => setCheckedSectionOpen((prev) => !prev)}
+              className="flex items-center min-h-11 flex-1 gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors text-left"
+              aria-expanded={checkedSectionOpen}
+            >
+              {checkedSectionOpen ? (
+                <ChevronDown className="h-4 w-4" />
+              ) : (
+                <ChevronRight className="h-4 w-4" />
+              )}
+              {t("done")} ({checkedItems.length})
+            </button>
+            <Button
+              variant="outline"
+              className="h-11 sm:h-9"
+              onClick={handleClearChecked}
+            >
+              {t("clearDone")}
+            </Button>
+          </div>
 
           {checkedSectionOpen && (
             <div className="space-y-2">

@@ -1,6 +1,6 @@
 ---
 name: meal-maestro
-description: Search Meal Maestro recipes and mark meals as eaten.
+description: Use for saved recipes, meal planning and the shopping list.
 version: 1.0.0
 metadata:
   hermes:
@@ -24,7 +24,8 @@ required_environment_variables:
 
 Use when the user asks about recipes saved in Meal Maestro, what they have not
 eaten recently, ingredients or instructions, or explicitly asks to mark a meal
-as eaten. Respond in the user's language (usually Dutch).
+as eaten. Also use it to read out the household's shopping list, add items to it
+or check them off. Respond in the user's language (usually Dutch).
 
 ## Procedure
 
@@ -67,6 +68,29 @@ python3 "${HERMES_HOME:-$HOME/.hermes}/skills/meal-maestro/scripts/meal_maestro.
    explain this and ask before overwriting a newer last-eaten date with an older
    one. GET the recipe first to check its current value.
 
+## Shopping list
+
+The list is shared with the account's accepted partner, and an open app shows
+changes within seconds.
+
+```sh
+python3 "${HERMES_HOME:-$HOME/.hermes}/skills/meal-maestro/scripts/meal_maestro.py" shopping-list
+python3 "${HERMES_HOME:-$HOME/.hermes}/skills/meal-maestro/scripts/meal_maestro.py" shopping-add --item 'verse melk' 2 l --item 'eieren'
+python3 "${HERMES_HOME:-$HOME/.hermes}/skills/meal-maestro/scripts/meal_maestro.py" shopping-check ITEM_UUID
+```
+
+- Reading: name the open items (`checked: false`) with amounts. Leave out done
+  items unless asked.
+- Adding: use one `--item NAME [AMOUNT [UNIT]]` per product and quote names with
+  spaces. Leave the amount out when the user gave none. Items with the same name
+  and compatible units are merged, so report `added`, `merged` and
+  `already_listed` as returned.
+- Checking off: get the ID from `shopping-list` first and ask when several items
+  match. `--undo` puts an item back.
+- After a failed or timed-out add, read the list before trying again: part of the
+  items may be saved, and repeating the command adds up the amounts.
+- Items cannot be renamed, removed or cleared here; refer the user to the app.
+
 ## Pitfalls
 
 - `last_eaten: null` means no date was recorded, not “never eaten”.
@@ -77,7 +101,7 @@ python3 "${HERMES_HOME:-$HOME/.hermes}/skills/meal-maestro/scripts/meal_maestro.
 - Missing setup: ask the user to configure the local Hermes profile `.env`, not
   to send secrets in chat. A 401 needs a valid token; 503 needs server setup.
 - A 404 means absent or inaccessible; do not try another account or bypass auth.
-- Only reads and last-eaten writes are available. Do not claim recipes were
+- For recipes, only reads and last-eaten writes are available. Do not claim recipes were
   created, edited, deleted, or that a full meal history exists.
 
 ## Verification
