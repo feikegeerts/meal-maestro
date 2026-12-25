@@ -72,7 +72,7 @@ test("add, check, uncheck, and delete a shopping-list item", async ({ page }) =>
 
     const deleteResponsePromise = page.waitForResponse(
       (response) =>
-        new URL(response.url()).pathname === `/api/shopping-list/${itemId}` &&
+        new URL(response.url()).pathname === "/api/shopping-list" &&
         response.request().method() === "DELETE",
       { timeout: 30_000 },
     );
@@ -129,4 +129,83 @@ test("fits a small phone and shows changes made elsewhere", async ({ page }) => 
 
   items.push(item("partner", "Eieren van je partner", false));
   await expect(page.getByText("Eieren van je partner")).toBeVisible({ timeout: 15_000 });
+});
+
+test("works offline and sends the changes later", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const run = randomUUID().slice(0, 8);
+  const online = `E2E online ${run}`;
+  const offline = `E2E offline ${run}`;
+  const serverItems = () =>
+    page.evaluate(async (id) => {
+      const response = await fetch("/api/shopping-list");
+      const items = (await response.json()) as Array<{
+        id: string;
+        name: string;
+        checked: boolean;
+      }>;
+      return items.filter((item) => item.name.endsWith(id));
+    }, run);
+  const add = async (name: string) => {
+    await page
+      .getByRole("textbox", { name: "New shopping list item" })
+      .fill(name);
+    await page.getByRole("button", { name: "Add item" }).click();
+    await expect(page.getByText(name, { exact: true })).toBeVisible();
+  };
+
+  try {
+    await page.goto("/nl/shopping-list");
+    // The page is stored for offline use while the service worker installs
+    await page.waitForFunction(() => navigator.serviceWorker.controller, null, {
+      timeout: 60_000,
+    });
+    await add(online);
+    await expect.poll(async () => (await serverItems()).length).toBe(1);
+
+    // Opening the app without a connection leads to the shopping list
+    await context.setOffline(true);
+    await page.goto("/nl/recipes");
+    await expect(page).toHaveURL(/\/nl\/shopping-list$/);
+    await expect(page.getByText(online, { exact: true })).toBeVisible();
+
+    await add(offline);
+    await page.getByRole("checkbox", { name: `Mark ${online} as done` }).click();
+    await expect(page.getByText(/2 wijzigingen worden later/)).toBeVisible();
+
+    // Closing and opening the app keeps the changes
+    await page.reload();
+    await expect(page.getByText(offline, { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", { name: `Mark ${online} as unchecked` }),
+    ).toBeVisible();
+
+    await context.setOffline(false);
+    await expect(page.getByText(/Geen verbinding/)).toHaveCount(0, {
+      timeout: 20_000,
+    });
+    const saved = await serverItems();
+    expect(saved.map(({ name, checked }) => [name, checked]).sort()).toEqual([
+      [offline, false],
+      [online, true],
+    ]);
+  } finally {
+    await context.setOffline(false);
+    await page
+      .evaluate(async (id) => {
+        const items = (await (await fetch("/api/shopping-list")).json()) as Array<{
+          id: string;
+          name: string;
+        }>;
+        const item_ids = items
+          .filter((item) => item.name.endsWith(id))
+          .map((item) => item.id);
+        await fetch("/api/shopping-list", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ item_ids }),
+        });
+      }, run)
+      .catch(() => {});
+  }
 });

@@ -108,12 +108,17 @@ export async function getShoppingList(userId: string): Promise<ShoppingListItem[
 // Mutations
 // ---------------------------------------------------------------------------
 
+/**
+ * Adds one item. A device that picks the id itself can safely send the same
+ * item again after a lost connection: the existing item is returned.
+ */
 export async function addFreeformItem(
   userId: string,
   name: string,
   amount?: number | null,
   unit?: string | null,
   notes?: string | null,
+  id?: string,
 ): Promise<ShoppingListItem> {
   const condition = await householdCondition(userId);
 
@@ -128,9 +133,10 @@ export async function addFreeformItem(
       ? Math.max(...unchecked.map((r) => r.sortOrder))
       : -1;
 
-  const [inserted] = await db
+  const insert = db
     .insert(shoppingListItems)
     .values({
+      id,
       userId,
       name,
       amount: amount != null ? String(amount) : null,
@@ -138,10 +144,10 @@ export async function addFreeformItem(
       notes: notes ?? null,
       checked: false,
       sortOrder: maxSort + 1,
-    })
-    .returning();
+    });
+  const [inserted] = await (id ? insert.onConflictDoNothing() : insert).returning();
 
-  return toSnakeCase(inserted);
+  return toSnakeCase(inserted ?? (await verifyHouseholdAccess(userId, id!)));
 }
 
 export async function setItemChecked(
@@ -218,43 +224,40 @@ export async function reorderItems(
 ): Promise<void> {
   if (itemIds.length === 0) return;
 
-  // Verify all items belong to household before mutating
+  // Verify all items belong to household before mutating. Items that no longer
+  // exist are skipped: a partner may have removed them in the meantime.
   const userIds = await getPartnerUserIds(userId);
   const existing = await db
     .select({ id: shoppingListItems.id, userId: shoppingListItems.userId })
     .from(shoppingListItems)
     .where(inArray(shoppingListItems.id, itemIds));
 
-  for (const id of itemIds) {
-    const row = existing.find((r) => r.id === id);
-    if (!row) {
-      throw new ShoppingListError("NOT_FOUND", `Item ${id} not found`);
-    }
+  for (const row of existing) {
     if (!userIds.includes(row.userId)) {
-      throw new ShoppingListError("FORBIDDEN", `Item ${id} is not in your household`);
+      throw new ShoppingListError("FORBIDDEN", `Item ${row.id} is not in your household`);
     }
   }
+  const existingIds = itemIds.filter((id) => existing.some((r) => r.id === id));
 
   // Neon HTTP driver does not support transactions — use individual updates.
   // Partial failure is benign: a subsequent reorder corrects sort orders.
-  for (let i = 0; i < itemIds.length; i++) {
+  for (let i = 0; i < existingIds.length; i++) {
     await db
       .update(shoppingListItems)
       .set({ sortOrder: i })
-      .where(eq(shoppingListItems.id, itemIds[i]));
+      .where(eq(shoppingListItems.id, existingIds[i]));
   }
 }
 
-export async function clearChecked(userId: string): Promise<void> {
+/** Deletes these items of the household; other or missing ids are ignored. */
+export async function deleteItems(
+  userId: string,
+  itemIds: string[],
+): Promise<void> {
   const condition = await householdCondition(userId);
   await db
     .delete(shoppingListItems)
-    .where(and(condition, eq(shoppingListItems.checked, true)));
-}
-
-export async function clearAll(userId: string): Promise<void> {
-  const condition = await householdCondition(userId);
-  await db.delete(shoppingListItems).where(condition);
+    .where(and(condition, inArray(shoppingListItems.id, itemIds)));
 }
 
 // ---------------------------------------------------------------------------

@@ -20,7 +20,8 @@ Meal Maestro is an AI-augmented recipe management platform. Users can store and 
 - **Recipe web scraping** — import recipes directly from a URL
 - **Nutrition estimates** — on-demand AI-generated nutrition summaries per recipe
 - **Multilingual** — Dutch (default) and English via next-intl
-- **Progressive Web App** — installable, offline-capable (Serwist)
+- **Shopping list** — shared with your partner; works offline and sends changes once you are back online
+- **Progressive Web App** — installable (Serwist)
 - **Image management** — Cloudflare R2 storage with client-side and server-side compression
 - **Per-user AI cost tracking & rate limiting** — monthly caps with automated admin email alerts
 - **Admin dashboard** — usage monitoring and feedback moderation

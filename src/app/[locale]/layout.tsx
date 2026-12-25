@@ -17,6 +17,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { ThemedToaster } from "@/components/themed-toaster";
 import { PWAInstallBanner } from "@/components/pwa/install-banner";
 import { LocalizedWebsiteSchema } from "@/components/seo/localized-website-schema";
+import { ShoppingListSync } from "@/components/shopping-list/shopping-list-sync";
 import { QueryProvider } from "@/components/providers/query-provider";
 
 export function generateStaticParams() {
@@ -92,6 +93,7 @@ export default async function LocaleLayout({
                 <Footer />
               </div>
               <ThemedToaster richColors position="top-right" />
+              <ShoppingListSync />
               <PWAInstallBanner />
               <LocalizedWebsiteSchema />
             </CustomUnitsProvider>
