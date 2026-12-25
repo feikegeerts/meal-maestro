@@ -17,6 +17,9 @@ vi.mock("@/lib/auth-context", () => ({
 
 vi.mock("@/app/i18n/routing", () => ({
   useRouter: () => router,
+  Link: ({ children, ...props }: React.ComponentProps<"a">) => (
+    <a {...props}>{children}</a>
+  ),
 }));
 
 vi.mock("@/lib/hooks/use-recipes-query", () => ({
@@ -43,10 +46,6 @@ vi.mock("@/components/ui/page-loading", () => ({
 
 vi.mock("@/components/ui/page-wrapper", () => ({
   PageWrapper: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-
-vi.mock("@/components/ui/page-header", () => ({
-  PageHeader: () => <div data-testid="page-header" />,
 }));
 
 vi.mock("next-intl", () => ({
@@ -85,7 +84,11 @@ describe("RecipesPage auth routing", () => {
 
     render(<RecipesPage />);
 
-    expect(screen.getByTestId("page-header")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("title");
+    expect(screen.getByRole("link", { name: "addRecipe" })).toHaveAttribute(
+      "href",
+      "/recipes/add",
+    );
     expect(router.replace).not.toHaveBeenCalled();
   });
 });

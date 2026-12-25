@@ -43,17 +43,23 @@ export function InstructionsSection({
   };
 
   return (
-    <Card>
-      <CardContent>
-        <h3 className="text-lg font-semibold mb-3">{t("instructions")}</h3>
+    <Card className="max-sm:py-4">
+      <CardContent className="max-sm:px-4">
+        <h2 className="mb-1 text-lg font-semibold">
+          <label htmlFor="description">{t("instructions")}</label>
+        </h2>
+        <p className="mb-3 text-sm text-muted-foreground">
+          {t("instructionsHelper")}
+        </p>
         <div className="space-y-2">
           <Textarea
             ref={textareaRef}
             id="description"
+            data-required
             value={description}
             onChange={(e) => handleDescriptionChange(e.target.value)}
             placeholder={t("descriptionPlaceholder")}
-            className="min-h-[160px] max-h-[80vh] resize-none overflow-y-auto text-sm sm:text-base"
+            className="min-h-[160px] max-h-[80vh] resize-none overflow-y-auto md:text-base"
             disabled={loading}
           />
         </div>

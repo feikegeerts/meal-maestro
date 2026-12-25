@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UnitSelect } from "@/components/ui/unit-select";
-import { X, Grip } from "lucide-react";
+import { Grip, MessageSquarePlus, X } from "lucide-react";
 import { RecipeIngredient } from "@/types/recipe";
 import { useNumericInput } from "../hooks/use-numeric-input";
 
@@ -32,6 +33,9 @@ export function MobileIngredientItem({
   t,
   getStepSizeForUnit,
 }: MobileIngredientItemProps) {
+  // Most ingredients have no note, so the field only appears when it is wanted
+  const [notesOpen, setNotesOpen] = useState(false);
+  const showNotes = notesOpen || Boolean(ingredient.notes);
   const numericInput = useNumericInput({
     value: ingredient.amount,
     onChange: (value) => onAmountChange(ingredient.id, value),
@@ -89,102 +93,102 @@ export function MobileIngredientItem({
     <div
       ref={setNodeRef}
       style={style}
-      className="bg-muted/30 rounded-lg p-2.5"
-      {...attributes}
+      className="space-y-2 rounded-lg bg-muted/40 p-2.5"
     >
-      {/* Optimized Layout */}
-      <div className="space-y-2">
-        {/* Row 1: Drag Handle + Index + Amount + Unit + Delete */}
-        <div className="flex gap-2 items-center">
-          <button
-            ref={setActivatorNodeRef}
-            {...listeners}
-            disabled={disabled}
-            className="p-1 hover:bg-muted rounded cursor-grab active:cursor-grabbing disabled:cursor-default disabled:hover:bg-transparent touch-none select-none"
-            style={{
-              touchAction: "none",
-              WebkitUserSelect: "none",
-              WebkitTouchCallout: "none",
-            }}
-            type="button"
-          >
-            <Grip className="h-3.5 w-3.5 text-muted-foreground" />
-          </button>
-          <span className="text-xs font-medium text-muted-foreground w-6">
-            {index + 1}.
-          </span>
-          <div className="w-20">
-            <Input
-              type="number"
-              step={getStepSizeForUnit(ingredient.unit).toString()}
-              min="0"
-              placeholder="0"
-              value={numericInput.value}
-              onChange={numericInput.onChange}
-              onKeyDown={numericInput.onKeyDown}
-              onBlur={numericInput.onBlur}
+      <div className="flex items-center gap-2">
+        <button
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          disabled={disabled}
+          data-slot="drag-handle"
+          aria-label={t("moveIngredient")}
+          className="grid h-11 w-7 shrink-0 cursor-grab touch-none select-none place-items-center rounded text-muted-foreground active:cursor-grabbing disabled:cursor-default"
+          style={{
+            touchAction: "none",
+            WebkitUserSelect: "none",
+            WebkitTouchCallout: "none",
+          }}
+          type="button"
+        >
+          <Grip className="size-4" aria-hidden="true" />
+        </button>
+        <Input
+          type="number"
+          step={getStepSizeForUnit(ingredient.unit).toString()}
+          min="0"
+          placeholder="0"
+          aria-label={t("amountHeader")}
+          value={numericInput.value}
+          onChange={numericInput.onChange}
+          onKeyDown={numericInput.onKeyDown}
+          onBlur={numericInput.onBlur}
+          disabled={disabled}
+          className="h-11 w-20 text-center"
+          pattern="[0-9]*[.,]?[0-9]*"
+          inputMode="decimal"
+        />
+        <UnitSelect
+          aria-label={t("unitHeader")}
+          value={ingredient.unit}
+          onValueChange={(value) => onUnitSelect(ingredient.id, value)}
+          disabled={disabled}
+          className="min-w-20 text-base data-[size=default]:h-11"
+          placeholder="–"
+        />
+        <div className="ml-auto flex shrink-0">
+          {!showNotes && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-11 w-9 text-muted-foreground"
               disabled={disabled}
-              className="text-center h-9 text-sm px-3 py-1"
-              pattern="[0-9]*[.,]?[0-9]*"
-              inputMode="decimal"
-            />
-          </div>
-          <div>
-            <UnitSelect
-              value={ingredient.unit}
-              onValueChange={(value) => onUnitSelect(ingredient.id, value)}
-              disabled={disabled}
-              className="h-9 text-sm min-h-9"
-              placeholder="-"
-            />
-          </div>
-          <div className="flex-1"></div>
+              onClick={() => setNotesOpen(true)}
+              aria-label={t("addNote")}
+            >
+              <MessageSquarePlus aria-hidden="true" />
+            </Button>
+          )}
           {ingredientsLength > 1 && (
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              onClick={() => onRemove(ingredient.id)}
+              size="icon"
+              className="h-11 w-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               disabled={disabled}
-              className="h-6 w-6 p-0 hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => onRemove(ingredient.id)}
+              aria-label={t("removeIngredient")}
             >
-              <X className="h-3 w-3" />
+              <X aria-hidden="true" />
             </Button>
           )}
         </div>
-
-        {/* Row 2: Ingredient Name (full width) */}
-        <div>
-          <Input
-            placeholder={t("ingredientNamePlaceholder")}
-            value={ingredient.name}
-            onChange={(e) =>
-              onUpdate(ingredient.id, {
-                name: e.target.value,
-              })
-            }
-            disabled={disabled}
-            className="h-9 text-sm"
-          />
-        </div>
-
-        {/* Row 3: Notes (if needed) */}
-        {(ingredient.notes || !disabled) && (
-          <div>
-            <Input
-              placeholder={t("notesPlaceholder")}
-              value={ingredient.notes || ""}
-              onChange={(e) =>
-                onUpdate(ingredient.id, {
-                  notes: e.target.value,
-                })
-              }
-              disabled={disabled}
-              className="h-9 text-sm"
-            />
-          </div>
-        )}
       </div>
+
+      <Input
+        data-required
+        aria-label={`${t("ingredientHeader")} ${index + 1}`}
+        autoComplete="off"
+        placeholder={t("ingredientNamePlaceholder")}
+        value={ingredient.name}
+        onChange={(e) => onUpdate(ingredient.id, { name: e.target.value })}
+        disabled={disabled}
+        className="h-11"
+      />
+
+      {showNotes && (
+        <Input
+          autoFocus={notesOpen}
+          aria-label={t("notesHeader")}
+          autoComplete="off"
+          placeholder={t("notesPlaceholder")}
+          value={ingredient.notes || ""}
+          onChange={(e) => onUpdate(ingredient.id, { notes: e.target.value })}
+          disabled={disabled}
+          className="h-11"
+        />
+      )}
     </div>
   );
 }

@@ -16,7 +16,7 @@ test("AI chat fills in the recipe form and answers", async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto("/nl/recipes/add");
 
-  const input = page.getByPlaceholder("Typ je bericht...", { exact: true });
+  const input = page.getByPlaceholder("Typ of plak hier…", { exact: true });
   await input.fill("Maak een linzensoep");
   await input.press("Enter");
 
@@ -30,6 +30,25 @@ test("AI chat fills in the recipe form and answers", async ({ page }) => {
   await expect(
     page.getByPlaceholder("Ingrediënt naam", { exact: true }).first(),
   ).toHaveValue(replies.recipe.ingredients[0].name);
+});
+
+test("AI chat opens the filled-in form on a phone", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nl/recipes/add");
+
+  const title = page.getByLabel("Titel", { exact: true });
+  const input = page.getByPlaceholder("Typ of plak hier…", { exact: true });
+  await expect(input).toBeVisible();
+  await expect(title).toBeHidden();
+  await input.fill("Maak een linzensoep");
+  await page.keyboard.press("Enter");
+
+  await expect(title).toBeVisible({ timeout: 30_000 });
+  await expect(title).toHaveValue(replies.recipe.title);
+  await expect(
+    page.getByRole("button", { name: "Recept Aanmaken", exact: true }),
+  ).toBeInViewport();
 });
 
 test("nutrition values are calculated and saved with the recipe", async ({

@@ -22,6 +22,7 @@ import { useLocalizedDateFormatter } from "@/lib/date-utils";
 import { ArrowLeft, Plus } from "lucide-react";
 import { toDateOnlyISOString } from "@/lib/utils";
 import { useTranslations, useLocale } from "next-intl";
+import { toast } from "sonner";
 import { useRecipeTranslations } from "@/messages";
 import {
   IngredientFormatterService,
@@ -46,6 +47,7 @@ export default function RecipeDetailPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [lastEatenRecentlyUpdated, setLastEatenRecentlyUpdated] = useState(false);
   const t = useTranslations("recipes");
+  const tToast = useTranslations("toast");
   const tUnits = useTranslations("units");
   const tIngredientPlurals = useTranslations("ingredientPlurals");
   const tNutrition = useTranslations("recipeForm.nutrition");
@@ -80,8 +82,10 @@ export default function RecipeDetailPage() {
       setDisplayRecipe(result.recipe);
       setLastEatenRecentlyUpdated(true);
       setTimeout(() => setLastEatenRecentlyUpdated(false), 2000);
+      toast.success(tToast("recipeMarkedEaten", { count: 1 }));
     } catch (error) {
       console.error("Error marking recipe as eaten:", error);
+      toast.error(tToast("markEatenError"));
     }
   };
 
@@ -100,6 +104,7 @@ export default function RecipeDetailPage() {
       router.push("/recipes");
     } catch (error) {
       console.error("Error deleting recipe:", error);
+      toast.error(tToast("deleteRecipeError"));
     } finally {
       setActionLoading(null);
     }

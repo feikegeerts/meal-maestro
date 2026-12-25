@@ -1,5 +1,6 @@
 import type {
   ColumnFiltersState,
+  ColumnVisibilityState,
   SortingState,
 } from "@tanstack/react-table";
 import {
@@ -15,6 +16,7 @@ const RECIPE_TABLE_FILTER_STATE_VERSION = 1;
 
 export interface StoredRecipeTablePreferences {
   sorting?: SortingState;
+  columnVisibility?: ColumnVisibilityState;
 }
 
 export interface StoredRecipeTableFilters {
@@ -36,19 +38,26 @@ export function loadRecipeTablePreferences(): StoredRecipeTablePreferences | nul
     const parsed = JSON.parse(stored) as StoredRecipeTablePreferences;
     return {
       sorting: Array.isArray(parsed.sorting) ? parsed.sorting : undefined,
+      columnVisibility:
+        parsed.columnVisibility && typeof parsed.columnVisibility === "object"
+          ? parsed.columnVisibility
+          : undefined,
     };
   } catch {
     return null;
   }
 }
 
-export function saveRecipeTablePreferences(sorting: SortingState): void {
+export function saveRecipeTablePreferences(
+  sorting: SortingState,
+  columnVisibility?: ColumnVisibilityState,
+): void {
   if (typeof window === "undefined") return;
 
   try {
     window.localStorage.setItem(
       RECIPE_TABLE_STATE_STORAGE_KEY,
-      JSON.stringify({ sorting }),
+      JSON.stringify({ sorting, columnVisibility }),
     );
   } catch {
     // Ignore storage failures, such as private browsing quota errors.

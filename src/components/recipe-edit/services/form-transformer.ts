@@ -187,15 +187,4 @@ export class FormTransformerService {
   static generateSectionId(index?: number): string {
     return `section-${Date.now()}-${index ?? Math.random()}`;
   }
-
-  static scrollToFormOnMobile(layoutMode: string): void {
-    if (layoutMode === "single-column" && typeof window !== "undefined") {
-      setTimeout(() => {
-        const formElement = document.querySelector("[data-form-start]");
-        if (formElement && window.innerWidth < 1024) {
-          formElement.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      }, 300);
-    }
-  }
 }

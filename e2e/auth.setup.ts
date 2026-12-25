@@ -32,7 +32,7 @@ setup("sign in to the isolated E2E account", async ({ page }) => {
     timeout: 30_000,
   });
   await expect(
-    page.getByRole("button", { name: "Recept Toevoegen", exact: true }),
+    page.getByRole("link", { name: "Recept Toevoegen", exact: true }),
   ).toBeVisible();
 
   const existingResult = await page.evaluate(async () => {

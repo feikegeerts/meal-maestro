@@ -1,13 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { RecipeInput } from "@/types/recipe";
+import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
-import { useTranslations } from "next-intl";
+import {
+  RECIPE_SEASONS,
+  RecipeSeason,
+  type RecipeInput,
+} from "@/types/recipe";
 import { SPACING_CONFIG } from "../config/form-constants";
+import { CollapsibleSection } from "./collapsible-section";
 
 interface MetadataSectionProps {
   formData: RecipeInput;
@@ -21,145 +32,137 @@ export function MetadataSection({
   loading = false,
 }: MetadataSectionProps) {
   const t = useTranslations("recipeForm");
-  const [utensilsInput, setUtensilsInput] = useState(
-    (formData.utensils ?? []).join(", ")
-  );
-  const utensilsEditRef = useRef(false);
+  const tSeasons = useTranslations("seasons");
 
-  const handleTimeChange = (key: "prep_time" | "total_time", value: string) => {
-    if (value === "") {
-      onFormDataChange({ [key]: null });
-      return;
-    }
-
-    const parsed = Number(value);
-    onFormDataChange({
-      [key]: Number.isNaN(parsed) ? null : Math.max(0, Math.floor(parsed)),
-    });
-  };
-
-  const parseUtensils = (value: string) =>
-    value
-      .split(/[\n,]/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-
-  useEffect(() => {
-    const joined = (formData.utensils ?? []).join(", ");
-    if (utensilsEditRef.current) {
-      utensilsEditRef.current = false;
-      return;
-    }
-    if (joined !== utensilsInput) {
-      setUtensilsInput(joined);
-    }
-  }, [formData.utensils, utensilsInput]);
+  const filledIn = [
+    formData.season &&
+      formData.season !== RecipeSeason.YEAR_ROUND &&
+      tSeasons(formData.season),
+    formData.reference?.trim() && t("reference"),
+    formData.pairing_wine?.trim() && t("pairingWine"),
+    formData.utensils?.length && t("utensils"),
+    formData.notes?.trim() && t("notes"),
+  ].filter(Boolean);
 
   return (
-    <Card>
-      <CardContent className={SPACING_CONFIG.SECTION_SPACING}>
-        <h3 className="text-lg font-semibold mb-3">
-          {t("metadataSectionTitle")}
-        </h3>
+    <CollapsibleSection
+      title={t("metadataSectionTitle")}
+      summary={filledIn.length > 0 ? filledIn.join(", ") : t("metadataSummary")}
+    >
+      <div className={SPACING_CONFIG.INPUT_SPACING}>
+        <Label htmlFor="season">{t("season")}</Label>
+        <Select
+          value={formData.season}
+          onValueChange={(season) => onFormDataChange({ season })}
+          disabled={loading}
+        >
+          <SelectTrigger
+            id="season"
+            className="w-full max-md:text-base sm:w-56 data-[size=default]:h-11"
+          >
+            <SelectValue placeholder={t("selectSeason")} />
+          </SelectTrigger>
+          <SelectContent>
+            {RECIPE_SEASONS.map((season) => (
+              <SelectItem key={season} value={season}>
+                {tSeasons(season)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
-        <div className={SPACING_CONFIG.INPUT_SPACING}>
-          <Label htmlFor="reference">{t("reference")}</Label>
-          <Input
-            id="reference"
-            value={formData.reference || ""}
-            onChange={(e) => onFormDataChange({ reference: e.target.value })}
-            placeholder={t("referencePlaceholder")}
-            disabled={loading}
-            className="h-8 text-sm sm:h-9 sm:text-base"
-          />
-          <p className="text-xs text-muted-foreground">
-            {t("referenceHelper")}
-          </p>
-        </div>
+      <div className={SPACING_CONFIG.INPUT_SPACING}>
+        <Label htmlFor="reference">{t("reference")}</Label>
+        <Input
+          id="reference"
+          autoComplete="off"
+          value={formData.reference || ""}
+          onChange={(e) => onFormDataChange({ reference: e.target.value })}
+          placeholder={t("referencePlaceholder")}
+          disabled={loading}
+          className="h-11"
+        />
+      </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className={SPACING_CONFIG.INPUT_SPACING}>
-            <Label htmlFor="prep-time">{t("prepTime")}</Label>
-            <Input
-              id="prep-time"
-              type="number"
-              min={0}
-              value={
-                typeof formData.prep_time === "number"
-                  ? formData.prep_time
-                  : ""
-              }
-              onChange={(e) => handleTimeChange("prep_time", e.target.value)}
-              placeholder="0"
-              disabled={loading}
-              className="h-8 text-sm sm:h-9 sm:text-base"
-            />
-          </div>
-          <div className={SPACING_CONFIG.INPUT_SPACING}>
-            <Label htmlFor="total-time">{t("totalTime")}</Label>
-            <Input
-              id="total-time"
-              type="number"
-              min={0}
-              value={
-                typeof formData.total_time === "number"
-                  ? formData.total_time
-                  : ""
-              }
-            onChange={(e) => handleTimeChange("total_time", e.target.value)}
-            placeholder="0"
-            disabled={loading}
-            className="h-8 text-sm sm:h-9 sm:text-base"
-          />
-          </div>
-        </div>
+      <div className={SPACING_CONFIG.INPUT_SPACING}>
+        <Label htmlFor="pairing-wine">{t("pairingWine")}</Label>
+        <Input
+          id="pairing-wine"
+          autoComplete="off"
+          value={formData.pairing_wine || ""}
+          onChange={(e) => onFormDataChange({ pairing_wine: e.target.value })}
+          placeholder={t("pairingWinePlaceholder")}
+          disabled={loading}
+          className="h-11"
+        />
+      </div>
 
-        <div className={SPACING_CONFIG.INPUT_SPACING}>
-          <Label htmlFor="pairing-wine">{t("pairingWine")}</Label>
-          <Input
-            id="pairing-wine"
-            value={formData.pairing_wine || ""}
-            onChange={(e) =>
-              onFormDataChange({ pairing_wine: e.target.value })
-            }
-            placeholder={t("pairingWinePlaceholder")}
-            disabled={loading}
-            className="h-8 text-sm sm:h-9 sm:text-base"
-          />
-        </div>
+      <UtensilsField
+        utensils={formData.utensils ?? []}
+        onChange={(utensils) => onFormDataChange({ utensils })}
+        disabled={loading}
+      />
 
-        <div className={SPACING_CONFIG.INPUT_SPACING}>
-          <Label htmlFor="utensils">{t("utensils")}</Label>
-          <Textarea
-            id="utensils"
-          value={utensilsInput}
-          onChange={(e) => {
-            const newValue = e.target.value;
-            utensilsEditRef.current = true;
-            setUtensilsInput(newValue);
-            onFormDataChange({ utensils: parseUtensils(newValue) });
-          }}
-            placeholder={t("utensilsPlaceholder")}
-            disabled={loading}
-            className="min-h-[80px] text-sm sm:text-base"
-          />
-          <p className="text-xs text-muted-foreground">
-            {t("utensilsHelper")}
-          </p>
-        </div>
+      <div className={SPACING_CONFIG.INPUT_SPACING}>
+        <Label htmlFor="notes">{t("notes")}</Label>
+        <Textarea
+          id="notes"
+          value={formData.notes || ""}
+          onChange={(e) => onFormDataChange({ notes: e.target.value })}
+          placeholder={t("notesPlaceholder")}
+          disabled={loading}
+          className="min-h-24"
+        />
+      </div>
+    </CollapsibleSection>
+  );
+}
 
-        <div className={SPACING_CONFIG.INPUT_SPACING}>
-          <Label htmlFor="notes">{t("notes")}</Label>
-          <Textarea
-            id="notes"
-            value={formData.notes || ""}
-            onChange={(e) => onFormDataChange({ notes: e.target.value })}
-            placeholder={t("notesPlaceholder")}
-            disabled={loading}
-            className="min-h-[120px] text-sm sm:text-base"
-          />
-        </div>
-      </CardContent>
-    </Card>
+/** Edits the list as free text, so commas can be typed without being eaten. */
+function UtensilsField({
+  utensils,
+  onChange,
+  disabled,
+}: {
+  utensils: string[];
+  onChange: (utensils: string[]) => void;
+  disabled: boolean;
+}) {
+  const t = useTranslations("recipeForm");
+  const [input, setInput] = useState(utensils.join(", "));
+  const isOwnEditRef = useRef(false);
+
+  useEffect(() => {
+    if (isOwnEditRef.current) {
+      isOwnEditRef.current = false;
+      return;
+    }
+    setInput(utensils.join(", "));
+  }, [utensils]);
+
+  return (
+    <div className={SPACING_CONFIG.INPUT_SPACING}>
+      <Label htmlFor="utensils">{t("utensils")}</Label>
+      <Input
+        id="utensils"
+        autoComplete="off"
+        value={input}
+        onChange={(e) => {
+          isOwnEditRef.current = true;
+          setInput(e.target.value);
+          onChange(
+            e.target.value
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean)
+          );
+        }}
+        placeholder={t("utensilsPlaceholder")}
+        disabled={disabled}
+        className="h-11"
+      />
+      <p className="text-xs text-muted-foreground">{t("utensilsHelper")}</p>
+    </div>
   );
 }

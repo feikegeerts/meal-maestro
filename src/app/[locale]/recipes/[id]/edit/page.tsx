@@ -185,7 +185,6 @@ export default function EditRecipePage() {
         onSave={handleSave}
         loading={saveLoading}
         includeChat={false}
-        standalone={true}
         onCancel={handleCancel}
         onDirtyChange={setDirty}
       />

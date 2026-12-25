@@ -3,18 +3,18 @@
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Camera, Upload, X, Loader2, Edit3 } from "lucide-react";
+import { Camera, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { IMAGE_COMPRESSION_CONFIG } from "@/lib/image-compression-config";
+import { uploadRecipeImage } from "@/lib/recipe-image-client";
 import { useTranslations } from "next-intl";
 import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@/components/ui/drawer";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 interface RecipeImageUploadProps {
   recipeId: string;
@@ -33,7 +33,6 @@ export function RecipeImageUpload({
 }: RecipeImageUploadProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const t = useTranslations("recipes.imageUpload");
 
@@ -67,22 +66,8 @@ export function RecipeImageUpload({
     setIsUploading(true);
 
     try {
-      const formData = new FormData();
-      formData.append('image', file);
+      onImageUpdated(await uploadRecipeImage(recipeId, file));
 
-      const response = await fetch(`/api/recipes/${recipeId}/image`, {
-        method: 'POST',
-        body: formData,
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to upload image');
-      }
-
-      onImageUpdated(data.imageUrl);
-      
       toast.success(t("imageUploaded"), {
         description: t("imageUploadedDescription"),
       });
@@ -133,7 +118,6 @@ export function RecipeImageUpload({
 
   return (
     <>
-      {/* Hidden file input */}
       <input
         ref={fileInputRef}
         type="file"
@@ -142,164 +126,84 @@ export function RecipeImageUpload({
         className="hidden"
       />
 
-      <div className={`relative h-64 sm:h-80 lg:h-[600px] group ${className}`}>
-        {/* Image display */}
-        <Image
-          src={currentImageUrl || "/placeholder-image.webp"}
-          alt={`Recipe photo for ${recipeTitle}`}
-          fill
-          priority
-          className="rounded-xl object-cover shadow-lg"
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 80vw, 50vw"
-        />
+      {!currentImageUrl ? (
+        <button
+          type="button"
+          data-slot="add-photo"
+          onClick={handleFileSelect}
+          disabled={isLoading}
+          className={cn(
+            "flex h-16 w-full cursor-pointer items-center justify-center gap-2.5 border-b border-dashed bg-muted/50 text-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/60 disabled:cursor-default lg:h-full lg:min-h-72 lg:flex-col lg:rounded-xl lg:border print:hidden",
+            className
+          )}
+        >
+          {isUploading ? (
+            <Loader2 className="size-5 animate-spin lg:size-8" aria-hidden="true" />
+          ) : (
+            <ImagePlus className="size-5 lg:size-8" aria-hidden="true" />
+          )}
+          {isUploading ? t("uploading") : t("addPhoto")}
+        </button>
+      ) : (
+        <div
+          className={cn(
+            "group relative h-64 overflow-hidden sm:h-80 lg:h-[600px] lg:rounded-xl lg:shadow-lg",
+            className
+          )}
+        >
+          <Image
+            src={currentImageUrl}
+            alt={recipeTitle}
+            fill
+            priority
+            className="object-cover"
+            sizes="(max-width: 1024px) 100vw, 50vw"
+          />
 
-        {/* Desktop: hover overlay */}
-        <div className="hidden md:flex absolute inset-0 items-center justify-center bg-black/40 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="lg"
-              className="bg-white/90 hover:bg-white text-gray-900 font-semibold shadow-lg"
-              onClick={handleFileSelect}
-              disabled={isLoading}
-            >
-              {isUploading ? (
-                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-              ) : currentImageUrl ? (
-                <Camera className="mr-2 h-5 w-5" />
-              ) : (
-                <Upload className="mr-2 h-5 w-5" />
-              )}
-              {isUploading
-                ? t("uploading")
-                : currentImageUrl
-                ? t("changePhoto")
-                : t("addPhoto")
-              }
-            </Button>
-
-            {/* Delete button (only show if image exists) */}
-            {currentImageUrl && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button
+                size="icon"
+                className="absolute right-3 top-3 size-10 bg-black/60 text-white hover:bg-black/75"
+                disabled={isLoading}
+                aria-label={t("editPhoto")}
+              >
+                <Camera aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={handleFileSelect}>
+                <Camera aria-hidden="true" />
+                {t("changePhoto")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
                 variant="destructive"
-                size="lg"
-                className="font-semibold shadow-lg"
-                onClick={handleDeleteImage}
-                disabled={isLoading}
+                onSelect={handleDeleteImage}
               >
-                {isDeleting ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <X className="mr-2 h-4 w-4" />
-                )}
-                {isDeleting ? t("removing") : t("remove")}
-              </Button>
-            )}
-          </div>
-        </div>
+                <Trash2 aria-hidden="true" />
+                {t("remove")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-        {/* Mobile: Edit button */}
-        <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
-          <DrawerTrigger asChild>
-            <div className="md:hidden absolute top-2 right-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="bg-black/50 hover:bg-black/70 text-white shadow-lg touch-target h-10 w-10 p-0"
-                disabled={isLoading}
-              >
-                <Edit3 className="h-4 w-4" />
-              </Button>
-            </div>
-          </DrawerTrigger>
-          
-          <DrawerContent>
-            <DrawerHeader>
-              <DrawerTitle>{t("editPhoto")}</DrawerTitle>
-            </DrawerHeader>
-            
-            <div className="px-4 pb-4 space-y-4">
-              {/* Image in drawer */}
-              <div className="relative h-64 w-full">
-                <Image
-                  src={currentImageUrl || "/placeholder-image.webp"}
-                  alt={`Recipe photo for ${recipeTitle}`}
-                  fill
-                  className="rounded-lg object-cover"
-                  sizes="100vw"
+          {isLoading && (
+            <div
+              role="status"
+              className="absolute inset-0 grid place-items-center bg-black/60 text-center text-white"
+            >
+              <div>
+                <Loader2
+                  className="mx-auto mb-2 size-8 animate-spin"
+                  aria-hidden="true"
                 />
-              </div>
-              
-              {/* Action buttons */}
-              <div className="space-y-3">
-                <Button
-                  variant="default"
-                  size="lg"
-                  className="w-full font-semibold"
-                  onClick={() => {
-                    handleFileSelect();
-                    setDrawerOpen(false);
-                  }}
-                  disabled={isLoading}
-                >
-                  {isUploading ? (
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  ) : currentImageUrl ? (
-                    <Camera className="mr-2 h-5 w-5" />
-                  ) : (
-                    <Upload className="mr-2 h-5 w-5" />
-                  )}
-                  {isUploading
-                    ? t("uploading")
-                    : currentImageUrl
-                    ? t("changePhoto")
-                    : t("addPhoto")
-                  }
-                </Button>
-
-                {/* Delete button (only show if image exists) */}
-                {currentImageUrl && (
-                  <Button
-                    variant="destructive"
-                    size="lg"
-                    className="w-full font-semibold"
-                    onClick={() => {
-                      handleDeleteImage();
-                      setDrawerOpen(false);
-                    }}
-                    disabled={isLoading}
-                  >
-                    {isDeleting ? (
-                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    ) : (
-                      <X className="mr-2 h-5 w-5" />
-                    )}
-                    {isDeleting ? t("removing") : t("remove")}
-                  </Button>
-                )}
-                
-                <DrawerClose asChild>
-                  <Button variant="outline" size="lg" className="w-full">
-                    {t("cancel")}
-                  </Button>
-                </DrawerClose>
+                <p className="text-sm">
+                  {isUploading ? t("processingImage") : t("removingImage")}
+                </p>
               </div>
             </div>
-          </DrawerContent>
-        </Drawer>
-
-        {/* Loading overlay for better UX */}
-        {isLoading && (
-          <div className="absolute inset-0 bg-black/60 rounded-xl flex items-center justify-center">
-            <div className="text-white text-center">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2" />
-              <p className="text-sm">
-                {isUploading ? t("processingImage") : t("removingImage")}
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

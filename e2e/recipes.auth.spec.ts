@@ -30,15 +30,16 @@ test("create, edit, and delete a recipe through the UI", async ({ page }) => {
       .click();
     const validationAlert = page.locator('[data-slot="alert"][role="alert"]');
     await expect(validationAlert).toContainText(
-      "Je recept heeft een naam nodig",
+      "Geef je recept een titel",
     );
     await expect(validationAlert).toContainText(
-      "Een beschrijving helpt je herinneren",
+      "Vul de instructies in",
     );
     await expect(validationAlert).toContainText(
-      "Sommige ingrediënten missen hun naam",
+      "Geef elk ingrediënt een naam",
     );
     expect(createRequests, "invalid form must not be submitted").toHaveLength(0);
+    await expect(page.getByLabel("Titel", { exact: true })).toBeFocused();
 
     await page.getByLabel("Titel", { exact: true }).fill(initialTitle);
     await page
@@ -104,7 +105,10 @@ test("create, edit, and delete a recipe through the UI", async ({ page }) => {
     ).toBeVisible({ timeout: 30_000 });
 
     page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Verwijderen", exact: true }).click();
+    await page.getByRole("button", { name: "Meer acties", exact: true }).click();
+    await page
+      .getByRole("menuitem", { name: "Verwijderen", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/nl\/recipes\/?$/, { timeout: 30_000 });
     await expect(page.getByText(updatedTitle, { exact: true })).toHaveCount(0);
   } finally {
@@ -138,7 +142,7 @@ test("search and filter recipes", async ({ page }) => {
   await expect(tomatensoep).toBeVisible({ timeout: 30_000 });
   await expect(pannenkoeken).toBeVisible({ timeout: 30_000 });
 
-  const search = page.getByPlaceholder("Zoek recepten...", { exact: true });
+  const search = page.getByRole("searchbox", { name: "Recepten zoeken" });
   await search.fill(appeltaartTitle);
   await expect(appeltaart).toBeVisible();
   await expect(tomatensoep).toHaveCount(0);
@@ -146,14 +150,46 @@ test("search and filter recipes", async ({ page }) => {
 
   await search.clear();
   await expect(tomatensoep).toBeVisible();
-  await page.getByRole("combobox").first().click();
-  await page.getByRole("option", { name: "Nagerecht", exact: true }).click();
+  await page.getByRole("button", { name: /^Nagerecht/ }).click();
 
   await expect(appeltaart).toBeVisible();
   await expect(tomatensoep).toHaveCount(0);
   await expect(pannenkoeken).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Wissen", exact: true }).click();
+  await page.getByRole("button", { name: "Wis filters", exact: true }).click();
   await expect(tomatensoep).toBeVisible();
   await expect(pannenkoeken).toBeVisible();
+});
+
+test("filter from the panel and switch views on a phone", async ({ page }) => {
+  test.setTimeout(75_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/nl/recipes");
+  const appeltaart = page.getByRole("link", { name: /Voorbeeld - Appeltaart/ });
+  const tomatensoep = page.getByRole("link", { name: /Voorbeeld - Tomatensoep/ });
+  await expect(tomatensoep).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("button", { name: /^Nagerecht/ }).click();
+  await panel.getByRole("button", { name: /^Toon \d+ recept/ }).click();
+  await expect(panel).toBeHidden();
+  await expect(appeltaart).toBeVisible();
+  await expect(tomatensoep).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Lijstweergave" }).click();
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(appeltaart).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow, "the list must fit the screen").toBeLessThanOrEqual(0);
+
+  await appeltaart.click();
+  await expect(page).toHaveURL(/\/nl\/recipes\/[0-9a-f-]{36}$/i, {
+    timeout: 30_000,
+  });
+  await page.goBack();
+  await expect(appeltaart).toBeVisible({ timeout: 30_000 });
+  await expect(tomatensoep, "the filter survives a visit").toHaveCount(0);
 });

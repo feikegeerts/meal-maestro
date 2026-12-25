@@ -90,15 +90,16 @@ export function DesktopIngredientItem({
       ref={setNodeRef}
       style={style}
       className="bg-muted/30 rounded-lg p-4"
-      {...attributes}
     >
       <div className="flex items-start gap-3">
         {/* Left side: Drag handle and index */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             ref={setActivatorNodeRef}
+            {...attributes}
             {...listeners}
             disabled={disabled}
+            aria-label={t("moveIngredient")}
             className="p-1 hover:bg-muted rounded cursor-grab active:cursor-grabbing disabled:cursor-default disabled:hover:bg-transparent touch-none select-none"
             style={{
               touchAction: "none",
@@ -123,6 +124,7 @@ export function DesktopIngredientItem({
                 type="number"
                 step={getStepSizeForUnit(ingredient.unit).toString()}
                 min="0"
+                aria-label={t("amountHeader")}
                 placeholder="0"
                 value={numericInput.value}
                 onChange={numericInput.onChange}
@@ -136,6 +138,7 @@ export function DesktopIngredientItem({
             </div>
             <div>
               <UnitSelect
+                aria-label={t("unitHeader")}
                 value={ingredient.unit}
                 onValueChange={(value) => onUnitSelect(ingredient.id, value)}
                 disabled={disabled}
@@ -149,6 +152,8 @@ export function DesktopIngredientItem({
           <div className="flex flex-col lg:flex-row gap-2">
             <div className="flex-1">
               <Input
+                data-required
+                aria-label={`${t("ingredientHeader")} ${index + 1}`}
                 placeholder={t("ingredientNamePlaceholder")}
                 value={ingredient.name}
                 onChange={(e) =>
@@ -162,6 +167,7 @@ export function DesktopIngredientItem({
             </div>
             <div className="lg:w-48">
               <Input
+                aria-label={t("notesHeader")}
                 placeholder={t("notesPlaceholder")}
                 value={ingredient.notes || ""}
                 onChange={(e) =>
@@ -186,6 +192,7 @@ export function DesktopIngredientItem({
               onClick={() => onRemove(ingredient.id)}
               disabled={disabled}
               className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive"
+              aria-label={t("removeIngredient")}
             >
               <X className="h-4 w-4" />
             </Button>
