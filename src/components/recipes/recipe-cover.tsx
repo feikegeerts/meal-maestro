@@ -1,7 +1,7 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import {
   Beef,
   CakeSlice,
@@ -53,6 +53,8 @@ const COVERS: Record<RecipeCoverKind, { icon: LucideIcon; tint: string }> = {
 
 interface RecipeCoverProps {
   recipe: Recipe;
+  /** Displayed width, so the browser gets a small version of the photo */
+  sizes: string;
   className?: string;
   iconClassName?: string;
 }
@@ -60,6 +62,7 @@ interface RecipeCoverProps {
 /** The recipe photo, or an illustration of the dish when there is none. */
 export function RecipeCover({
   recipe,
+  sizes,
   className,
   iconClassName,
 }: RecipeCoverProps) {
@@ -67,11 +70,12 @@ export function RecipeCover({
 
   if (recipe.image_url && recipe.image_url !== failedUrl) {
     return (
-      <img
+      <Image
         src={recipe.image_url}
         alt=""
-        loading="lazy"
-        decoding="async"
+        width={640}
+        height={480}
+        sizes={sizes}
         className={cn("h-full w-full object-cover", className)}
         onError={() => setFailedUrl(recipe.image_url ?? null)}
       />

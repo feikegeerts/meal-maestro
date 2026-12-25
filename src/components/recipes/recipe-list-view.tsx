@@ -76,7 +76,7 @@ function RecipeListItem({
   const content = (
     <>
       <div className="size-14 shrink-0 overflow-hidden rounded-lg">
-        <RecipeCover recipe={recipe} iconClassName="size-7" />
+        <RecipeCover recipe={recipe} sizes="56px" iconClassName="size-7" />
       </div>
       <div className="min-w-0 flex-1">
         <h2 className="line-clamp-2 text-[0.9375rem] font-semibold leading-snug tracking-normal">

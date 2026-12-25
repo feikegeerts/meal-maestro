@@ -96,7 +96,7 @@ export function useRecipeColumns(): { columns: RecipeColumn[] } {
             className="flex min-w-0 items-center gap-3 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
           >
             <span className="size-11 shrink-0 overflow-hidden rounded-lg">
-              <RecipeCover recipe={recipe} iconClassName="size-6" />
+              <RecipeCover recipe={recipe} sizes="44px" iconClassName="size-6" />
             </span>
             <span className="min-w-0">
               <span className="line-clamp-2 whitespace-normal font-medium leading-snug group-hover:text-primary">
