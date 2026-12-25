@@ -1026,7 +1026,7 @@
   "shoppingList": {
     "title": "Shopping List",
     "navLabel": "Shopping List",
-    "addPlaceholder": "Add an item... (e.g., 2 onions, 500g flour)",
+    "addPlaceholder": "E.g. 2 onions or 500 g flour",
     "emptyTitle": "Your shopping list is empty.",
     "emptyDescription": "Add items above or from any recipe page.",
     "done": "Done",
