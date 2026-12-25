@@ -184,14 +184,14 @@ it.each([401, 429, 500])("keeps changes after a temporary error %s", async (stat
 it("keeps the lists of two users apart", async () => {
   const store = await openStore("user-a");
   failure = offline;
-  store.change(add("secret"));
+  store.change(add("only-a"));
   await store.sync();
 
   store.open("user-b");
   await store.sync();
   expect(store.getState()).toMatchObject({ items: undefined, pendingCount: 0 });
   store.open("user-a");
-  expect(names(store)).toEqual(["a", "b", "secret"]);
+  expect(names(store)).toEqual(["a", "b", "only-a"]);
 });
 
 it("removes the list from the device after signing out", async () => {
