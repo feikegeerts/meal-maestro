@@ -43,11 +43,11 @@ import {
   updateItem,
   deleteItem,
   reorderItems,
-  clearChecked,
-  clearAll,
+  deleteItems,
   addFromRecipe,
   ShoppingListError,
 } from "@/lib/shopping-list-service";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { getPartnerUserIds } from "@/lib/partnership-service";
 
@@ -252,6 +252,42 @@ describe("addFreeformItem", () => {
     await addFreeformItem("user-a", "Butter", 2.5, "kg");
     const valuesCall = (db.insert as Mock).mock.results[0].value.values.mock.calls[0][0];
     expect(valuesCall.amount).toBe("2.5");
+  });
+
+  describe("with an id picked by the device", () => {
+    function mockExisting(existing: ReturnType<typeof makeItem>, inserted: unknown[]) {
+      const where = vi.fn(() =>
+        Object.assign(Promise.resolve([]), { limit: vi.fn().mockResolvedValue([existing]) }),
+      );
+      (db.select as Mock).mockReturnValue({ from: vi.fn().mockReturnValue({ where }) });
+      const values = vi.fn().mockReturnValue({
+        onConflictDoNothing: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue(inserted),
+        }),
+      });
+      (db.insert as Mock).mockReturnValue({ values });
+      return values;
+    }
+
+    it("stores that id", async () => {
+      const item = makeItem({ id: "own-id" });
+      const values = mockExisting(item, [item]);
+      expect((await addFreeformItem("user-a", "Milk", null, null, null, "own-id")).id).toBe("own-id");
+      expect(values.mock.calls[0][0].id).toBe("own-id");
+    });
+
+    it("returns the existing item when the same request arrives twice", async () => {
+      mockExisting(makeItem({ id: "own-id", name: "Milk" }), []);
+      const result = await addFreeformItem("user-a", "Milk", null, null, null, "own-id");
+      expect(result).toMatchObject({ id: "own-id", name: "Milk" });
+    });
+
+    it("does not reveal an item of another household", async () => {
+      mockExisting(makeItem({ id: "own-id", userId: "user-x" }), []);
+      await expect(
+        addFreeformItem("user-a", "Milk", null, null, null, "own-id"),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    });
   });
 });
 
@@ -490,19 +526,20 @@ describe("reorderItems", () => {
     expect(db.select).not.toHaveBeenCalled();
   });
 
-  it("throws NOT_FOUND when an item in the list does not exist", async () => {
+  it("skips items that a partner has removed in the meantime", async () => {
     (db.select as Mock).mockReturnValue({
       from: vi.fn().mockReturnValue({
         where: vi.fn().mockResolvedValue([
           { id: "item-1", userId: "user-a" },
-          // item-2 missing
+          { id: "item-3", userId: "user-a" },
         ]),
       }),
     });
+    const set = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
+    (db.update as Mock).mockReturnValue({ set });
 
-    await expect(reorderItems("user-a", ["item-1", "item-2"])).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
+    await reorderItems("user-a", ["item-1", "item-2", "item-3"]);
+    expect(set.mock.calls).toEqual([[{ sortOrder: 0 }], [{ sortOrder: 1 }]]);
   });
 
   it("throws FORBIDDEN when an item belongs outside the household", async () => {
@@ -548,32 +585,19 @@ describe("reorderItems", () => {
 });
 
 // ---------------------------------------------------------------------------
-// clearChecked
+// deleteItems
 // ---------------------------------------------------------------------------
 
-describe("clearChecked", () => {
-  it("deletes only checked items for the household", async () => {
-    (db.delete as Mock).mockReturnValue({
-      where: vi.fn().mockResolvedValue({ rowCount: 2 }),
-    });
+describe("deleteItems", () => {
+  it("deletes only the given items, and only within the household", async () => {
+    const where = vi.fn().mockResolvedValue({ rowCount: 1 });
+    (db.delete as Mock).mockReturnValue({ where });
 
-    await expect(clearChecked("user-a")).resolves.toBeUndefined();
-    expect(db.delete).toHaveBeenCalledOnce();
-  });
-});
+    await deleteItems("user-a", ["item-1", "item-2"]);
 
-// ---------------------------------------------------------------------------
-// clearAll
-// ---------------------------------------------------------------------------
-
-describe("clearAll", () => {
-  it("deletes all items for the household", async () => {
-    (db.delete as Mock).mockReturnValue({
-      where: vi.fn().mockResolvedValue({ rowCount: 5 }),
-    });
-
-    await expect(clearAll("user-a")).resolves.toBeUndefined();
-    expect(db.delete).toHaveBeenCalledOnce();
+    const { sql, params } = new PgDialect().sqlToQuery(where.mock.calls[0][0]);
+    expect(sql).toContain(" and ");
+    expect(params).toEqual(["user-a", "item-1", "item-2"]);
   });
 });
 

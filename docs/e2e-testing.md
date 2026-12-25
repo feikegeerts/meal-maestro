@@ -42,7 +42,7 @@ that deployment's origin and its password-reset callback URL as well.
 
 The authenticated browser flows cover recipe form validation and create/edit/
 delete, recipe search and category filtering, and shopping-list add/check/
-uncheck/delete. The shopping-list test creates a unique item and only cleans up
+uncheck/delete, plus offline use of the shopping list through the service worker. The shopping-list test creates a unique item and only cleans up
 that item, leaving other list data intact. The signed-out redirect and setup
 project exercise the Preview Neon Auth session flow, unauthenticated and
 authenticated respectively.

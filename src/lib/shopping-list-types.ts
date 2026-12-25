@@ -25,22 +25,11 @@ export interface AddFromRecipeRequest {
 }
 
 export interface AddFreeformItemRequest {
+  id?: string;
   name: string;
   amount?: number | null;
   unit?: string | null;
   notes?: string | null;
-}
-
-export interface UpdateItemRequest {
-  name?: string;
-  amount?: number | null;
-  unit?: string | null;
-  notes?: string | null;
-  checked?: boolean;
-}
-
-export interface ReorderItemsRequest {
-  item_ids: string[];
 }
 
 export interface AddFromRecipeResponse {

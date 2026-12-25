@@ -6,7 +6,7 @@ import { RecipeCategory, RecipeSeason, type Recipe } from "@/types/recipe";
 vi.mock("@/app/i18n/routing", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock("@/lib/hooks/use-shopping-list-query", () => ({
+vi.mock("@/lib/hooks/use-shopping-list", () => ({
   useAddFromRecipeMutation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/components/ui/page-header", () => ({ PageHeader: () => null }));
