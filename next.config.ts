@@ -7,6 +7,8 @@ const withNextIntl = createNextIntlPlugin('./src/app/i18n/request.ts');
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["ugreen-nas.tailb8608e.ts.net"],
   images: {
+    // A changed recipe photo gets a new URL, so resized versions never go stale
+    minimumCacheTTL: 60 * 60 * 24 * 31,
     remotePatterns: [
       {
         protocol: 'https',

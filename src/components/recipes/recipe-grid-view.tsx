@@ -21,6 +21,9 @@ interface RecipeGridViewProps {
 
 const GRID =
   "grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-7 lg:grid-cols-4 xl:grid-cols-5";
+// Follows the columns of GRID
+const COVER_SIZES =
+  "(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw";
 
 export function RecipeGridView({
   rows,
@@ -89,6 +92,7 @@ function RecipeTile({
       >
         <RecipeCover
           recipe={recipe}
+          sizes={COVER_SIZES}
           className="transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
         />
         {minutes && (
