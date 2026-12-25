@@ -2,17 +2,26 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 
-vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ user: null }) }));
+vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
 vi.mock("@/lib/shopping-list-client-service", () => ({
-  shoppingListClientService: { addFreeformItem: vi.fn(), reorderItems: vi.fn() },
+  shoppingListClientService: {
+    getList: vi.fn(),
+    addFreeformItem: vi.fn(),
+    reorderItems: vi.fn(),
+    setItemChecked: vi.fn(),
+  },
 }));
 
+import type { ShoppingListItem } from "@/lib/shopping-list-types";
 import { shoppingListClientService } from "@/lib/shopping-list-client-service";
 import {
   SHOPPING_LIST_KEY,
+  SHOPPING_LIST_REFRESH_MS,
   isPendingItemId,
   useAddFreeformItemMutation,
   useReorderItemsMutation,
+  useShoppingListQuery,
+  useToggleItemMutation,
 } from "../use-shopping-list-query";
 
 function setup<T>(hook: () => T) {
@@ -55,5 +64,64 @@ it("does not send an unsaved item to the server when reordering", async () => {
 
   expect(shoppingListClientService.reorderItems).toHaveBeenCalledWith({
     item_ids: ["b", "a"],
+  });
+});
+
+describe("keeping an open list up to date", () => {
+  const item = (id: string, checked = false) =>
+    ({ id, name: id, checked, sort_order: 0 }) as ShoppingListItem;
+  const usePage = () => ({
+    list: useShoppingListQuery(),
+    toggle: useToggleItemMutation(),
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(shoppingListClientService.getList).mockReset();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("shows an item added by the partner without a reload", async () => {
+    vi.mocked(shoppingListClientService.getList).mockResolvedValue([item("a")]);
+    const { ids } = setup(usePage);
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(ids()).toEqual(["a"]);
+
+    vi.mocked(shoppingListClientService.getList).mockResolvedValue([item("a"), item("b")]);
+    await act(() => vi.advanceTimersByTimeAsync(SHOPPING_LIST_REFRESH_MS + 10));
+    expect(ids()).toEqual(["a", "b"]);
+  });
+
+  it("sends quick changes in order and refreshes only after the last one", async () => {
+    vi.mocked(shoppingListClientService.getList).mockResolvedValue([item("a"), item("b")]);
+    const save: Array<() => void> = [];
+    vi.mocked(shoppingListClientService.setItemChecked).mockImplementation(
+      (id) => new Promise((resolve) => save.push(() => resolve(item(id, true)))),
+    );
+    const { result } = setup(usePage);
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    vi.mocked(shoppingListClientService.getList).mockClear();
+
+    await act(async () => {
+      result.current.toggle.mutate({ itemId: "a", checked: true });
+      result.current.toggle.mutate({ itemId: "b", checked: true });
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(save).toHaveLength(1);
+    expect(result.current.list.data?.every((i) => i.checked)).toBe(true);
+
+    await act(async () => {
+      save[0]();
+      await vi.advanceTimersByTimeAsync(SHOPPING_LIST_REFRESH_MS * 2);
+    });
+    expect(save).toHaveLength(2);
+    expect(shoppingListClientService.getList).not.toHaveBeenCalled();
+    expect(result.current.list.data?.every((i) => i.checked)).toBe(true);
+
+    await act(async () => {
+      save[1]();
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(shoppingListClientService.getList).toHaveBeenCalledTimes(1);
   });
 });
