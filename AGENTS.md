@@ -91,6 +91,7 @@ The test suite runs with **Vitest** (`vitest.config.ts`, `vitest.integration.con
 - Prefer server components by default; opt into client components with `"use client"` only when interactivity is required.
 - Central domain utilities reside in `src/lib/` (e.g. recipe utilities, auth helpers, formatting). Avoid duplicating logic in components.
 - React contexts in `src/contexts/` should remain light wrappers over pure utility functions in `src/lib/`.
+- The shopping list works offline. Read and change it only through `src/lib/shopping-list-store.ts`, which stores the list and unsent changes on the device; do not add React Query mutations for it. The service worker (`src/app/sw.ts`) stores the page itself together with the scripts of the same build.
 - Use absolute imports with `@/` path alias (configured in tsconfig).
 - Keep `types/` purely for type/interface/enum declarations (no business logic). Logic belongs in `lib/`.
 

@@ -7,10 +7,17 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useSyncExternalStore,
   ReactNode,
 } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authClient } from "./auth/client";
+import {
+  getLastUserId,
+  setLastUserId,
+  subscribeToLastUserId,
+} from "./last-user";
+import { shoppingListStore } from "./shopping-list-store";
 import type { UserProfile, ProfileUpdatePayload } from "./profile-types";
 
 const SESSION_REFRESH_THROTTLE_MS = 60 * 1000;
@@ -18,7 +25,6 @@ const AUTHENTICATED_QUERY_KEY_PREFIXES = [
   ["user-profile"],
   ["recipes"],
   ["recipe"],
-  ["shopping-list"],
   ["custom-units"],
   ["partnerships"],
   ["user-costs"],
@@ -26,6 +32,11 @@ const AUTHENTICATED_QUERY_KEY_PREFIXES = [
 
 interface AuthContextType {
   user: { id: string; email?: string; name?: string; image?: string } | null;
+  /**
+   * The signed-in user, or the last one while the session cannot be checked
+   * (starting up or offline). Use it only to show data stored on this device.
+   */
+  knownUserId: string | null;
   session: { id: string; expiresAt: Date } | null;
   profile: UserProfile | null;
   loading: boolean;
@@ -56,6 +67,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const sessionRefreshInFlight = useRef<Promise<void> | null>(null);
   const {
     data: sessionData,
+    error: sessionError,
     isPending,
     isRefetching,
     refetch: refetchSession,
@@ -86,6 +98,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
         : null,
     [sessionData?.session],
   );
+
+  const lastUserId = useSyncExternalStore(
+    subscribeToLastUserId,
+    getLastUserId,
+    () => null,
+  );
+  const sessionUnknown = isPending || !!sessionError;
+  const knownUserId = user?.id ?? (sessionUnknown ? lastUserId : null);
+
+  useEffect(() => {
+    if (user?.id) setLastUserId(user.id);
+    else if (!sessionUnknown) setLastUserId(null);
+  }, [sessionUnknown, user?.id]);
 
   const clearAuthenticatedQueries = useCallback(() => {
     for (const queryKey of AUTHENTICATED_QUERY_KEY_PREFIXES) {
@@ -257,8 +282,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const signOut = useCallback(async () => {
     clearAuthenticatedQueries();
-    await authClient.signOut();
-  }, [clearAuthenticatedQueries]);
+    // Last chance to send changes that are still waiting on this device
+    await shoppingListStore.sync();
+    const result = await authClient.signOut();
+    if (user?.id && !result?.error) {
+      setLastUserId(null);
+      shoppingListStore.forget(user.id);
+    }
+  }, [clearAuthenticatedQueries, user?.id]);
 
   const updateProfile = useCallback(
     async (updates: ProfileUpdatePayload): Promise<boolean> => {
@@ -271,6 +302,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const value: AuthContextType = {
     user,
+    knownUserId,
     session,
     profile,
     loading: isPending || isRefetching || profileLoading,

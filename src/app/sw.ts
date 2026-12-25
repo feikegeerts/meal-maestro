@@ -7,7 +7,12 @@ import {
   Serwist,
   StaleWhileRevalidate,
 } from "serwist";
-import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
+import type {
+  PrecacheEntry,
+  RouteHandlerCallbackOptions,
+  SerwistGlobalConfig,
+} from "serwist";
+import { offlinePagePath, shoppingListPath } from "@/lib/offline-page";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -17,12 +22,51 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
+/** How long a weak connection may take before the stored page is shown. */
+const PAGE_TIMEOUT_MS = 4_000;
+
+async function fetchPage({ event, request }: RouteHandlerCallbackOptions) {
+  const preloaded: Response | undefined = await (event as FetchEvent)
+    .preloadResponse;
+  return preloaded ?? fetch(request);
+}
+
+/**
+ * Loads pages from the network. Without a connection only the shopping list
+ * works, so every other page leads there.
+ */
+async function handlePage(options: RouteHandlerCallbackOptions) {
+  const { pathname, origin } = options.url;
+  const locale = /^\/en(\/|$)/.test(pathname) ? "en" : "nl";
+  const network = fetchPage(options);
+
+  if (pathname.replace(/\/$/, "") !== shoppingListPath(locale)) {
+    return network.catch(() =>
+      Response.redirect(origin + shoppingListPath(locale)),
+    );
+  }
+
+  const stored = async () =>
+    (await serwist.matchPrecache(offlinePagePath(locale))) ?? network;
+  const timeout = new Promise<void>((resolve) =>
+    setTimeout(resolve, PAGE_TIMEOUT_MS),
+  );
+  return Promise.race([network.catch(stored), timeout.then(stored)]);
+}
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: [
+    {
+      matcher: ({ request, url, sameOrigin }) =>
+        sameOrigin &&
+        request.mode === "navigate" &&
+        !url.pathname.startsWith("/api/"),
+      handler: handlePage,
+    },
     {
       matcher: ({ url }) => url.protocol === "https:" && url.hostname === "fonts.googleapis.com",
       handler: new CacheFirst({

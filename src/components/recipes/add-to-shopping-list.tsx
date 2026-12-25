@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "@/app/i18n/routing";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-import { useAddFromRecipeMutation } from "@/lib/hooks/use-shopping-list-query";
+import { useAddFromRecipeMutation } from "@/lib/hooks/use-shopping-list";
 import type { RecipeIngredient } from "@/types/recipe";
 
 export function useAddToShoppingList(recipeId: string, ingredients: RecipeIngredient[]) {

@@ -25,12 +25,14 @@ const authState = vi.hoisted(() => ({
       expiresAt: Date;
     };
   } | null,
+  error: null as Error | null,
 }));
 
 vi.mock("@/lib/auth/client", () => ({
   authClient: {
     useSession: () => ({
       data: authState.data,
+      error: authState.error,
       isPending: false,
       isRefetching: false,
       refetch: authClientMocks.refetchSession,
@@ -82,6 +84,8 @@ describe("AuthProvider session handoff", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     authState.data = null;
+    authState.error = null;
+    localStorage.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -191,6 +195,33 @@ describe("AuthProvider session handoff", () => {
       expect(
         view.queryClient.getQueryData(["custom-units", "user-1"]),
       ).toBeUndefined();
+    });
+  });
+
+  describe("the last user of this device", () => {
+    function KnownUser() {
+      return <p>known: {useAuth().knownUserId ?? "nobody"}</p>;
+    }
+    const renderKnownUser = () =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <AuthProvider>
+            <KnownUser />
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+
+    beforeEach(() => localStorage.setItem("meal-maestro-last-user", "user-1"));
+
+    it("stays known while the session cannot be checked", () => {
+      authState.error = new TypeError("Failed to fetch");
+      expect(renderKnownUser().getByText("known: user-1")).toBeInTheDocument();
+    });
+
+    it("is forgotten once the server says nobody is signed in", async () => {
+      const view = renderKnownUser();
+      expect(view.getByText("known: nobody")).toBeInTheDocument();
+      expect(localStorage.getItem("meal-maestro-last-user")).toBeNull();
     });
   });
 });

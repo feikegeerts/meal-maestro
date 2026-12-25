@@ -4,103 +4,60 @@ import type {
   AddFreeformItemRequest,
   AddFromRecipeRequest,
   AddFromRecipeResponse,
-  UpdateItemRequest,
-  ReorderItemsRequest,
 } from "@/lib/shopping-list-types";
 
+/** A weak connection can hang for minutes; treat that as offline instead. */
+const REQUEST_TIMEOUT_MS = 15_000;
+
+/** The server answered, but with an error. Other errors mean no connection. */
+export class ShoppingListRequestError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ShoppingListRequestError";
+  }
+}
+
+async function request<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+): Promise<T> {
+  const response = await authenticatedFetch(`/api/shopping-list${path}`, {
+    method,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    ...(body !== undefined && {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new ShoppingListRequestError(
+      response.status,
+      data.error || `Shopping list request failed (${response.status})`,
+    );
+  }
+  return response.json();
+}
+
 export const shoppingListClientService = {
-  async getList(): Promise<ShoppingListItem[]> {
-    const response = await authenticatedFetch("/api/shopping-list");
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || "Failed to fetch shopping list");
-    }
-    return response.json();
-  },
+  getList: () => request<ShoppingListItem[]>(""),
 
-  async addFreeformItem(data: AddFreeformItemRequest): Promise<ShoppingListItem> {
-    const response = await authenticatedFetch("/api/shopping-list", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    const json = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(json.error || "Failed to add item");
-    }
-    return json;
-  },
+  addFreeformItem: (data: AddFreeformItemRequest) =>
+    request<ShoppingListItem>("", "POST", data),
 
-  async addFromRecipe(data: AddFromRecipeRequest): Promise<AddFromRecipeResponse> {
-    const response = await authenticatedFetch("/api/shopping-list/from-recipe", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    const json = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(json.error || "Failed to add items from recipe");
-    }
-    return json;
-  },
+  addFromRecipe: (data: AddFromRecipeRequest) =>
+    request<AddFromRecipeResponse>("/from-recipe", "POST", data),
 
-  async updateItem(id: string, data: UpdateItemRequest): Promise<ShoppingListItem> {
-    const response = await authenticatedFetch(`/api/shopping-list/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    const json = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(json.error || "Failed to update item");
-    }
-    return json;
-  },
+  setItemChecked: (id: string, checked: boolean) =>
+    request<ShoppingListItem>(`/${id}`, "PATCH", { checked }),
 
-  async setItemChecked(id: string, checked: boolean): Promise<ShoppingListItem> {
-    return shoppingListClientService.updateItem(id, { checked });
-  },
+  deleteItems: (ids: string[]) =>
+    request<{ success: true }>("", "DELETE", { item_ids: ids }),
 
-  async deleteItem(id: string): Promise<void> {
-    const response = await authenticatedFetch(`/api/shopping-list/${id}`, {
-      method: "DELETE",
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || "Failed to delete item");
-    }
-  },
-
-  async reorderItems(data: ReorderItemsRequest): Promise<ShoppingListItem[]> {
-    const response = await authenticatedFetch("/api/shopping-list/reorder", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    const json = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(json.error || "Failed to reorder items");
-    }
-    return json;
-  },
-
-  async clearChecked(): Promise<void> {
-    const response = await authenticatedFetch("/api/shopping-list/clear", {
-      method: "DELETE",
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || "Failed to clear checked items");
-    }
-  },
-
-  async clearAll(): Promise<void> {
-    const response = await authenticatedFetch("/api/shopping-list/clear?all=true", {
-      method: "DELETE",
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || "Failed to clear all items");
-    }
-  },
+  reorderItems: (ids: string[]) =>
+    request<{ success: true }>("/reorder", "PATCH", { item_ids: ids }),
 };

@@ -10,6 +10,7 @@ export function ServiceWorkerProvider({ children }: { children: ReactNode }) {
       disable={process.env.NODE_ENV === "development"}
       register
       cacheOnNavigation
+      reloadOnOnline={false}
     >
       {children}
     </SerwistProvider>

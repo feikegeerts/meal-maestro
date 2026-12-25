@@ -4,14 +4,20 @@ import { z } from "zod";
 import {
   getShoppingList,
   addFreeformItem,
+  deleteItems,
   ShoppingListError,
 } from "@/lib/shopping-list-service";
 
 const AddFreeformItemSchema = z.object({
+  id: z.uuid().optional(),
   name: z.string().min(1, "Name is required"),
   amount: z.number().nullable().optional(),
   unit: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
+});
+
+const DeleteItemsSchema = z.object({
+  item_ids: z.array(z.uuid()).min(1),
 });
 
 export async function GET() {
@@ -57,6 +63,7 @@ export async function POST(request: NextRequest) {
       parsed.data.amount,
       parsed.data.unit,
       parsed.data.notes,
+      parsed.data.id,
     );
     return NextResponse.json(item, { status: 201 });
   } catch (error) {
@@ -67,6 +74,29 @@ export async function POST(request: NextRequest) {
       );
     }
     console.error("[POST /api/shopping-list]", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const authResult = await requireAuth();
+  if (authResult instanceof Response) return authResult;
+
+  const parsed = DeleteItemsSchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "item_ids must be a list of item ids" },
+      { status: 400 },
+    );
+  }
+
+  try {
+    await deleteItems(authResult.user.id, parsed.data.item_ids);
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("[DELETE /api/shopping-list]", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

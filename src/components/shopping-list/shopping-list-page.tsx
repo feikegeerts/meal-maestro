@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ShoppingCart, ChevronDown, ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ShoppingCart, ChevronDown, ChevronRight, CloudOff } from "lucide-react";
 import {
   DndContext,
   closestCenter,
@@ -18,35 +18,33 @@ import {
   verticalListSortingStrategy,
   arrayMove,
 } from "@dnd-kit/sortable";
-import { toast } from "sonner";
 
 import { ShoppingListItemRow } from "@/components/shopping-list/shopping-list-item";
 import { AddItemBar } from "@/components/shopping-list/add-item-bar";
 import { ClearAllButton } from "@/components/shopping-list/clear-all-button";
 import { Button } from "@/components/ui/button";
-import {
-  useShoppingListQuery,
-  useAddFreeformItemMutation,
-  useToggleItemMutation,
-  useDeleteItemMutation,
-  useReorderItemsMutation,
-  useClearCheckedMutation,
-  useClearAllMutation,
-} from "@/lib/hooks/use-shopping-list-query";
+import { useShoppingList } from "@/lib/hooks/use-shopping-list";
+import { shoppingListStore } from "@/lib/shopping-list-store";
+import { useAuth } from "@/lib/auth-context";
+import { useRouter } from "@/app/i18n/routing";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
 export function ShoppingListPage() {
-  const { data: items = [], isLoading } = useShoppingListQuery();
-  const addItem = useAddFreeformItemMutation();
-  const toggleItem = useToggleItemMutation();
-  const deleteItem = useDeleteItemMutation();
-  const reorderItems = useReorderItemsMutation();
-  const clearChecked = useClearCheckedMutation();
-  const clearAll = useClearAllMutation();
+  const { knownUserId, loading } = useAuth();
+  const { items: savedItems, pendingCount, connection } = useShoppingList();
+  const router = useRouter();
 
   const t = useTranslations("shoppingList");
+  const items = useMemo(() => savedItems ?? [], [savedItems]);
+  const isLoading = !savedItems && connection === "ok";
   const [checkedSectionOpen, setCheckedSectionOpen] = useState(true);
+
+  useEffect(() => {
+    if (!loading && !knownUserId) {
+      router.replace("/login?redirectTo=/shopping-list");
+    }
+  }, [loading, knownUserId, router]);
 
   const sensors = useSensors(
     useSensor(MouseSensor, {
@@ -88,52 +86,23 @@ export function ShoppingListPage() {
       ...checkedItems.map((item) => item.id),
     ];
 
-    reorderItems.mutate(
-      { item_ids: newIds },
-      {
-        onError: () => toast.error("Failed to reorder items"),
-      }
-    );
+    shoppingListStore.change({ type: "reorder", ids: newIds });
   };
 
-  const handleAdd = (parsed: {
+  const handleAdd = (item: {
     name: string;
     amount: number | null;
     unit: string | null;
   }) => {
-    addItem.mutate(
-      { name: parsed.name, amount: parsed.amount, unit: parsed.unit },
-      {
-        onError: () => toast.error("Failed to add item"),
-      }
-    );
+    shoppingListStore.change({ type: "add", id: crypto.randomUUID(), ...item });
   };
 
   const handleToggle = (id: string, checked: boolean) => {
-    toggleItem.mutate(
-      { itemId: id, checked },
-      {
-        onError: () => toast.error("Failed to update item"),
-      }
-    );
+    shoppingListStore.change({ type: "check", id, checked });
   };
 
-  const handleDelete = (id: string) => {
-    deleteItem.mutate(id, {
-      onError: () => toast.error("Failed to delete item"),
-    });
-  };
-
-  const handleClearChecked = () => {
-    clearChecked.mutate(undefined, {
-      onError: () => toast.error("Failed to clear done items"),
-    });
-  };
-
-  const handleClearAll = () => {
-    clearAll.mutate(undefined, {
-      onError: () => toast.error("Failed to clear list"),
-    });
+  const handleDelete = (ids: string[]) => {
+    shoppingListStore.change({ type: "delete", ids });
   };
 
   const hasItems = items.length > 0;
@@ -149,13 +118,27 @@ export function ShoppingListPage() {
             {t("title")}
           </h1>
         </div>
-        {hasItems && <ClearAllButton onClearAll={handleClearAll} />}
+        {hasItems && <ClearAllButton onClearAll={() => handleDelete(items.map((item) => item.id))} />}
       </div>
 
       {/* Add item bar */}
       <div className="mb-4 sm:mb-6">
         <AddItemBar onAdd={handleAdd} />
       </div>
+
+      {connection !== "ok" && (
+        <p
+          role="status"
+          className="mb-4 flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <CloudOff className="size-4 shrink-0" />
+          {!savedItems
+            ? t("notLoaded")
+            : pendingCount > 0
+              ? t("changesWaiting", { count: pendingCount })
+              : t("offline")}
+        </p>
+      )}
 
       {/* Loading state */}
       {isLoading && (
@@ -170,7 +153,7 @@ export function ShoppingListPage() {
       )}
 
       {/* Empty state */}
-      {!isLoading && !hasItems && (
+      {savedItems && !hasItems && (
         <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
           <ShoppingCart className="h-12 w-12 mb-4 opacity-30" />
           <p className="text-lg font-medium">{t("emptyTitle")}</p>
@@ -197,7 +180,7 @@ export function ShoppingListPage() {
                   key={item.id}
                   item={item}
                   onToggle={handleToggle}
-                  onDelete={handleDelete}
+                  onDelete={(id) => handleDelete([id])}
                 />
               ))}
             </div>
@@ -224,7 +207,7 @@ export function ShoppingListPage() {
             <Button
               variant="outline"
               className="h-11 sm:h-9"
-              onClick={handleClearChecked}
+              onClick={() => handleDelete(checkedItems.map((item) => item.id))}
             >
               {t("clearDone")}
             </Button>
@@ -237,7 +220,7 @@ export function ShoppingListPage() {
                   key={item.id}
                   item={item}
                   onToggle={handleToggle}
-                  onDelete={handleDelete}
+                  onDelete={(id) => handleDelete([id])}
                 />
               ))}
             </div>

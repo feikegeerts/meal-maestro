@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 import { useTranslations, useLocale } from 'next-intl';
-import { useShoppingListCount } from "@/lib/hooks/use-shopping-list-query";
+import { useShoppingListCount } from "@/lib/hooks/use-shopping-list";
 import {
   NavigationMenu,
   NavigationMenuItem,
@@ -46,7 +46,7 @@ export function MainNav() {
   const pathname = usePathname();
   const router = useRouter();
   const locale = useLocale();
-  const { user, profile, signOut } = useAuth();
+  const { user, knownUserId, profile, signOut } = useAuth();
   const [mounted, setMounted] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -148,7 +148,9 @@ export function MainNav() {
   const isAuthenticated = mounted && !!user;
 
   // Show different navigation items based on auth state
-  const displayedItems = isAuthenticated ? navigationItems : publicNavigationItems;
+  // A known user keeps the menu while the session is checked or offline
+  const isKnownUser = mounted && !!knownUserId;
+  const displayedItems = isKnownUser ? navigationItems : publicNavigationItems;
 
   return (
     <nav className="border-b bg-nav">
@@ -271,7 +273,7 @@ export function MainNav() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            ) : (
+            ) : !isKnownUser && (
               /* Login Button for Unauthenticated Users */
               <Link href="/login">
                 <Button variant="default" size="sm">
@@ -364,7 +366,7 @@ export function MainNav() {
                 </div>
               </SheetContent>
             </Sheet>
-            ) : (
+            ) : !isKnownUser && (
               /* Login Button for Mobile Unauthenticated Users */
               <Link href="/login">
                 <Button variant="default" size="sm">
