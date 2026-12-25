@@ -76,6 +76,8 @@ export function RecipeCover({
         width={640}
         height={480}
         sizes={sizes}
+        // Draw a cached photo together with the page instead of just after it
+        decoding="sync"
         className={cn("h-full w-full object-cover", className)}
         onError={() => setFailedUrl(recipe.image_url ?? null)}
       />
