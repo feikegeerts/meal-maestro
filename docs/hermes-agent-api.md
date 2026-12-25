@@ -2,7 +2,8 @@
 
 A separate, versioned REST API for one manually configured Meal Maestro account.
 No browser login, OpenAI call, extra service, database migration or MCP server is
-needed. It allows recipe reads and **only** last-eaten-date writes. Existing
+needed. It allows recipe reads, last-eaten-date writes, and reading, adding to and
+checking off the shopping list. Nothing else can be changed. Existing
 browser/admin endpoints do not accept this credential.
 
 ## Configure Meal Maestro (Vercel dashboard notes)
@@ -41,7 +42,8 @@ Changes take effect in new deployments, not already-running deployments.
 
 Do not use `NEXT_PUBLIC_` variables. Missing/invalid configuration disables access.
 The account's accepted partnerships are checked on every operation: the agent
-sees/marks the same shared recipes as that account, not unrelated users' recipes.
+sees/marks the same shared recipes and shopping list as that account, not those of
+unrelated users.
 The user ID is chosen by the server, never by a request parameter.
 
 **Revoke:** remove the server digest and redeploy. **Rotate:** generate a new
@@ -124,6 +126,25 @@ UTC midnight, consistent with the API's ISO dates.
 Repeated calls for the same date do not create duplicate meal entries. There is
 **no full eating history**: the value is replaced, including when intentionally
 backdating. Ask before replacing a newer last-eaten date with an older date.
+
+### `GET /api/agent/v1/shopping-list`
+
+`items` with `id`, `name`, `amount`, `unit`, `notes` and `checked`: open items
+first, then done items. The list is shared with the account's accepted partner.
+
+### `POST /api/agent/v1/shopping-list`
+
+JSON body: `{"items":[{"name":"milk","amount":2,"unit":"l"}]}` with 1–50 items;
+`amount` and `unit` are optional. An open item with the same name and a compatible
+unit is merged, the same way the app adds recipe ingredients. The response has
+`success: true`, the counts `added`, `merged` and `already_listed`, and
+`open_items`. The request is **not idempotent** and not atomic: after a failure,
+read the list before retrying.
+
+### `PATCH /api/agent/v1/shopping-list/{uuid}`
+
+JSON body: `{"checked":true}` or `{"checked":false}`. Only `checked` is accepted.
+Absent items and items of other households both return 404.
 
 ## Verification after deployment
 
