@@ -1,32 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-server";
-import { RecipeScraper } from "@/lib/recipe-scraper";
-import { UrlDetector } from "@/lib/url-detector";
 import { usageTrackingService } from "@/lib/usage-tracking-service";
 import { parseBody, ScrapeRecipeBodySchema } from "@/lib/request-schemas";
-import { checkUserRateLimit } from "@/lib/user-rate-limit";
-
-const SCRAPE_RATE_LIMIT = { maxRequests: 10, windowMs: 60 * 1000 };
-
-interface ScrapeResponse {
-  success: boolean;
-  data?: {
-    title?: string;
-    ingredients?: string[];
-    description?: string;
-    category?: string;
-    servings?: number;
-    prepTime?: string;
-    cookTime?: string;
-    totalTime?: string;
-    cuisine?: string;
-    image?: string;
-    url?: string;
-    source: "json-ld" | "meta-tags" | "html-parsing" | "text-extraction";
-    domainDescription?: string;
-  };
-  error?: string;
-}
+import {
+  checkScrapeRateLimit,
+  normalizeScrapeUrl,
+  scrapeRecipeUrl,
+} from "@/lib/scrape-recipe-service";
 
 export async function POST(request: NextRequest) {
   const authResult = await requireAuth();
@@ -39,11 +19,7 @@ export async function POST(request: NextRequest) {
 
   try {
     // Check rate limiting using user's authenticated session (more secure)
-    const rateLimitCheck = await checkUserRateLimit(
-      user.id,
-      "/api/scrape-recipe",
-      SCRAPE_RATE_LIMIT,
-    );
+    const rateLimitCheck = await checkScrapeRateLimit(user.id);
     if (!rateLimitCheck.allowed) {
       return NextResponse.json(
         {
@@ -65,18 +41,14 @@ export async function POST(request: NextRequest) {
     const parsed = parseBody(ScrapeRecipeBodySchema, await request.json());
     if (!parsed.success) return parsed.error;
 
-    const trimmedUrl = parsed.data.url.trim();
-
-    // Validate URL format (including empty string)
-    if (trimmedUrl === "" || !UrlDetector.isValidUrl(trimmedUrl)) {
+    // Validate the URL (including empty string) and remove tracking parameters
+    const normalizedUrl = normalizeScrapeUrl(parsed.data.url);
+    if (!normalizedUrl) {
       return NextResponse.json(
         { success: false, error: "Invalid URL format" },
         { status: 400 },
       );
     }
-
-    // Normalize URL to remove tracking parameters
-    const normalizedUrl = UrlDetector.normalizeUrl(trimmedUrl);
 
     // Log the scraping attempt for monitoring
     console.log(
@@ -84,7 +56,7 @@ export async function POST(request: NextRequest) {
     );
 
     // Perform the scraping
-    const scrapeResult = await RecipeScraper.scrapeRecipe(normalizedUrl);
+    const scrapeResult = await scrapeRecipeUrl(normalizedUrl);
 
     // Log usage for monitoring (treating scraping as a lightweight operation)
     const usageLog = await usageTrackingService.logUsage(
@@ -106,37 +78,14 @@ export async function POST(request: NextRequest) {
       console.warn(
         `🟡 [Recipe Scraper] Failed to scrape ${normalizedUrl}: ${scrapeResult.error}`,
       );
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            scrapeResult.error ||
-            "Failed to extract recipe data from the provided URL",
-        },
-        { status: 422 },
-      );
+      return NextResponse.json(scrapeResult, { status: 422 });
     }
 
-    // Enhance the response with additional metadata
-    const response: ScrapeResponse = {
-      success: true,
-      data: {
-        ...scrapeResult.data,
-        source: scrapeResult.source as
-          | "json-ld"
-          | "meta-tags"
-          | "html-parsing"
-          | "text-extraction",
-        url: normalizedUrl,
-        domainDescription: UrlDetector.getDomainDescription(normalizedUrl),
-      },
-    };
-
     console.log(
-      `✅ [Recipe Scraper] Successfully scraped recipe from ${normalizedUrl} using ${scrapeResult.source}`,
+      `✅ [Recipe Scraper] Successfully scraped recipe from ${normalizedUrl} using ${scrapeResult.data.source}`,
     );
 
-    return NextResponse.json(response);
+    return NextResponse.json(scrapeResult);
   } catch (error) {
     console.error("🔴 [Recipe Scraper] API error:", error);
 
