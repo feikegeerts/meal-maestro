@@ -1,6 +1,5 @@
-import { agentJson, agentToday, handleAgentRequest } from "@/lib/agent-api-auth";
+import { agentJson, agentToday, handleAgentRequest, parseAgentBody } from "@/lib/agent-api-auth";
 import {
-  AGENT_EDIT_MAX_BYTES,
   agentRecipeEditSchema,
   agentRecipeIdSchema,
   editAgentRecipe,
@@ -24,25 +23,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const id = agentRecipeIdSchema.safeParse((await params).id);
     if (!id.success) return agentJson({ error: "Invalid recipe ID" }, 400);
 
-    const text = await request.text();
-    if (Buffer.byteLength(text) > AGENT_EDIT_MAX_BYTES) {
-      return agentJson({ error: "Request body is too large" }, 413);
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      return agentJson({ error: "A JSON object is required" }, 400);
-    }
-    const parsed = agentRecipeEditSchema.safeParse(body);
-    if (!parsed.success) {
-      const error = parsed.error.issues
-        .map(({ path, message }) => (path.length ? `${path.join(".")}: ${message}` : message))
-        .join("; ");
-      return agentJson({ error }, 400);
-    }
+    const edit = await parseAgentBody(request, agentRecipeEditSchema);
+    if (edit instanceof Response) return edit;
 
-    const result = await editAgentRecipe(userId, id.data, parsed.data);
+    const result = await editAgentRecipe(userId, id.data, edit);
     switch (result.status) {
       case "invalid":
         return agentJson({ error: result.error }, 400);

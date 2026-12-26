@@ -68,3 +68,29 @@ export async function handleAgentRequest(
     return agentJson({ error: "Internal server error" }, 500);
   }
 }
+
+/** Also the limit for one recipe, including all of its sections. */
+const MAX_BODY_BYTES = 256 * 1024;
+
+/** Reads and validates a JSON body; a Response tells the agent what is wrong with it. */
+export async function parseAgentBody<Schema extends z.ZodType>(
+  request: Request,
+  schema: Schema,
+): Promise<z.output<Schema> | Response> {
+  const text = await request.text();
+  if (Buffer.byteLength(text) > MAX_BODY_BYTES) {
+    return agentJson({ error: "Request body is too large" }, 413);
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return agentJson({ error: "A JSON object is required" }, 400);
+  }
+  const parsed = schema.safeParse(body);
+  if (parsed.success) return parsed.data;
+  const error = parsed.error.issues
+    .map(({ path, message }) => (path.length ? `${path.join(".")}: ${message}` : message))
+    .join("; ");
+  return agentJson({ error }, 400);
+}
