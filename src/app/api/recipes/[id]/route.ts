@@ -127,31 +127,14 @@ export async function PUT(
     const updateData: Record<string, unknown> = {};
     if (title !== undefined) updateData.title = title;
 
-    if (ingredients !== undefined) {
-      const ingredientError = RecipeValidator.validateIngredients(ingredients as RecipeIngredient[]);
-      if (ingredientError) {
-        return NextResponse.json({ error: ingredientError }, { status: 400 });
-      }
-
-      updateData.ingredients = (ingredients as RecipeIngredient[]).map(RecipeValidator.normalizeIngredient);
+    const content = RecipeValidator.normalizeIngredientsAndSections({
+      ingredients: ingredients as RecipeIngredient[] | undefined,
+      sections: sections as RecipeSection[] | undefined,
+    });
+    if (content.error !== null) {
+      return NextResponse.json({ error: content.error }, { status: 400 });
     }
-
-    if (sections !== undefined) {
-      const sectionErrors: string[] = [];
-      const normalizedSections = RecipeValidator.validateAndNormalizeSections(
-        sections as RecipeSection[],
-        sectionErrors,
-      );
-
-      if (sectionErrors.length > 0) {
-        return NextResponse.json(
-          { error: sectionErrors.join("; ") },
-          { status: 400 },
-        );
-      }
-
-      updateData.sections = normalizedSections;
-    }
+    Object.assign(updateData, content.data);
 
     if (servings !== undefined) {
       const servingsNum = parseInt(String(servings));
