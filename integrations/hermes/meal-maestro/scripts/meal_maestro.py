@@ -2,6 +2,7 @@
 """Small, dependency-free client. Credentials never appear in CLI arguments."""
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -39,20 +40,45 @@ def shopping_item(parser, values):
     return item
 
 
-def recipe_changes(parser, source):
+def read_json(parser, source):
     try:
         if source == "-":
-            changes = json.loads(sys.stdin.buffer.read())
+            value = json.loads(sys.stdin.buffer.read())
         else:
             with open(source, "rb") as file:
-                changes = json.loads(file.read())
+                value = json.loads(file.read())
     except OSError:
-        parser.error("cannot read the changes file")
+        parser.error("cannot read the JSON file")
     except ValueError:
-        parser.error("the changes are not valid JSON")
-    if not isinstance(changes, dict) or "expected_updated_at" not in changes:
+        parser.error("the input is not valid JSON")
+    if not isinstance(value, dict):
+        parser.error("the input must be a JSON object")
+    return value
+
+
+def recipe_changes(parser, source):
+    changes = read_json(parser, source)
+    if "expected_updated_at" not in changes:
         parser.error("the changes must be a JSON object with expected_updated_at from get")
     return changes
+
+
+def new_recipe(parser, source, recipe_id):
+    recipe = read_json(parser, source)
+    if "id" in recipe:
+        parser.error("leave id out of the recipe; use --id to repeat a request")
+    recipe["id"] = recipe_id or str(uuid.uuid4())
+    # Printed before sending, so it is also known when the request fails.
+    sys.stderr.write("Recipe ID: %s\n" % recipe["id"])
+    sys.stderr.flush()
+    return recipe
+
+
+def error_reason(error, fallback):
+    try:
+        return str(json.load(error)["error"])[:500]
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+        return fallback
 
 
 def main():
@@ -73,6 +99,11 @@ def main():
     editing = commands.add_parser("edit")
     editing.add_argument("id", type=item_id)
     editing.add_argument("file", help="JSON file with expected_updated_at and the changed fields; - for stdin")
+    commands.add_parser("guide")
+    commands.add_parser("scrape").add_argument("url")
+    creating = commands.add_parser("create")
+    creating.add_argument("file", help="JSON file with the new recipe; - for stdin")
+    creating.add_argument("--id", type=item_id, help="only to repeat a failed create: the ID it printed")
     commands.add_parser("shopping-list")
     adding = commands.add_parser("shopping-add")
     adding.add_argument("--item", action="append", nargs="+", required=True,
@@ -99,6 +130,15 @@ def main():
         values = {key: value for key, value in vars(args).items()
                   if key != "command" and value is not None}
         path += "?" + urllib.parse.urlencode(values)
+    elif args.command == "guide":
+        path = "/api/agent/v1/recipe-guide"
+    elif args.command == "scrape":
+        path = "/api/agent/v1/scrape-recipe"
+        method = "POST"
+        body = json.dumps({"url": args.url}).encode("utf-8")
+    elif args.command == "create":
+        method = "POST"
+        body = json.dumps(new_recipe(parser, args.file, args.id)).encode("utf-8")
     elif args.command.startswith("shopping-"):
         path = "/api/agent/v1/shopping-list"
         if args.command == "shopping-add":
@@ -132,15 +172,18 @@ def main():
             # Never retried here: the user has to approve the change again.
             parser.exit(1, "Meal Maestro API returned HTTP 409: the recipe changed since it was read; "
                            "nothing was saved. Run get and show the change again.\n")
-        if args.command == "edit" and error.code == 400:
-            try:
-                reason = json.load(error)["error"]
-            except (ValueError, KeyError, TypeError):
-                reason = "invalid changes"
-            parser.exit(1, "Meal Maestro API returned HTTP 400: %s; nothing was saved.\n" % str(reason)[:500])
+        if args.command == "create" and error.code == 409:
+            parser.exit(1, "Meal Maestro API returned HTTP 409: this recipe ID cannot be used; nothing was saved. "
+                           "Run create again without --id.\n")
+        if args.command in ("create", "edit") and error.code == 400:
+            reason = error_reason(error, "invalid recipe" if args.command == "create" else "invalid changes")
+            parser.exit(1, "Meal Maestro API returned HTTP 400: %s; nothing was saved.\n" % reason)
+        if args.command == "scrape" and error.code in (400, 422, 429):
+            reason = error_reason(error, "the page could not be read")
+            parser.exit(1, "Meal Maestro API returned HTTP %s: %s\n" % (error.code, reason))
         # Print only status, not headers, URLs, credentials or untrusted HTML.
         parser.exit(1, "Meal Maestro API returned HTTP %s; no success confirmed.\n" % error.code)
-    except (urllib.error.URLError, TimeoutError, ValueError):
+    except (OSError, http.client.HTTPException, ValueError):
         parser.exit(1, "Meal Maestro request failed; no success confirmed.\n")
     json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write("\n")

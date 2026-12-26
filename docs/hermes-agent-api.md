@@ -2,15 +2,19 @@
 
 A separate, versioned REST API for one manually configured Meal Maestro account.
 No browser login, OpenAI call, extra service, database migration or MCP server is
-needed. It allows recipe reads, last-eaten-date writes, replacing the ingredients
-and instructions of existing recipes, and reading, adding to and checking off the
-shopping list. Nothing else can be changed: recipes cannot be created or deleted.
+needed. It allows recipe reads, last-eaten-date writes, creating recipes, replacing
+the ingredients and instructions of existing recipes, reading recipe pages on the
+web, and reading, adding to and checking off the shopping list. Nothing else can be
+changed: recipes cannot be deleted.
 Existing browser/admin endpoints do not accept this credential.
 
 **The token can overwrite recipe contents**, including those of the account's
-accepted partner. There is no version history or undo, and the server cannot know
-whether the user approved an edit: asking first is up to the skill. A token issued
-for an older release gets this permission as soon as the new release is deployed.
+accepted partner. There is no version history or undo. **It can also add recipes** to
+the configured account, which the partner sees too, and there is no limit on how many;
+removing them is only possible in the app. **It can make the server fetch public web
+pages**, within the rate limit below. The server cannot know whether the user approved
+an edit or a new recipe: asking first is up to the skill. A token issued for an older
+release gets these permissions as soon as the new release is deployed.
 
 ## Configure Meal Maestro (Vercel dashboard notes)
 
@@ -55,7 +59,7 @@ The user ID is chosen by the server, never by a request parameter.
 **Revoke:** remove the server digest and redeploy. **Rotate:** generate a new
 token, replace the server digest, redeploy and replace Hermes's token. There is
 one active credential, no management UI, expiry, per-key audit log or per-client
-rate limiter in this first version. Use only in your private Hermes profile;
+rate limiter in this first version, except for `scrape-recipe`. Use only in your private Hermes profile;
 anyone able to instruct that profile may be able to use its Meal Maestro access.
 Do not give this credential to an agent exposed in public/shared chats.
 
@@ -113,6 +117,92 @@ Compact summaries, plus `has_more`, `next_offset`, `today` (YYYY-MM-DD) and
 Invalid/unknown parameters return 400. For “long not eaten”, use
 `eaten_status=recorded&sort=last_eaten_asc`; query `unrecorded` separately if
 desired. `last_eaten: null` means **not recorded**, never proof it was never eaten.
+
+### `POST /api/agent/v1/recipes`
+
+Creates a recipe for the configured account:
+
+```json
+{
+  "id": "0b0e7a52-7a55-4c0e-9d3c-3f1f5f0f6c11",
+  "title": "Pita falafel",
+  "servings": 4,
+  "category": "main-course",
+  "ingredients": [{ "name": "falafel", "amount": 300, "unit": "g" }],
+  "description": "1. Bake the falafel.",
+  "total_time": 25
+}
+```
+
+| Field | Values / behavior |
+| --- | --- |
+| `id` | Required. A new random UUID from the client. Reuse it only to repeat the same request |
+| `title` | Required, up to 200 characters |
+| `servings` | Required, a whole number from 1 to 100 |
+| `category` | Required, see `recipe-guide` |
+| `ingredients`, `description` | Required unless there are `sections`. Each ingredient has a `name`, and optionally `amount` (positive or `null`), `unit`, `notes` and `id` |
+| `sections` | Each has `title`, `instructions`, at least one ingredient and optionally `id` |
+| `season`, `cuisine`, `diet_types`, `cooking_methods`, `dish_types`, `proteins`, `occasions`, `characteristics` | Optional, see `recipe-guide` |
+| `prep_time`, `cook_time`, `total_time` | Optional whole minutes. Without `total_time` it becomes preparation plus cooking; it cannot be shorter than `prep_time` |
+| `reference`, `pairing_wine`, `notes`, `utensils` | Optional, with the app's maximum lengths; `utensils` is a list |
+
+Validation, normalization and defaults are those of the app, but stricter where the
+app would ignore or change something silently: unknown fields (also inside an
+ingredient or section), unknown units, blank titles and instructions, and numbers sent
+as text are rejected. The owner, photo, nutrition and last eaten date cannot be set.
+Missing ingredient and section IDs are generated. When only `sections` are sent,
+`ingredients` gets the ingredients of all sections, as the app's form does, and
+`description` their instructions. The size limits are those of `PATCH` below.
+
+| Status | Meaning |
+| --- | --- |
+| 201 | `success: true`, `created: true` and the full `recipe` |
+| 200 | `success: true`, `created: false`: a recipe with this ID was already there. It is returned as stored and **not changed**, even if the request differs |
+| 400 | Invalid JSON, value, limit or field; `error` says which |
+| 401 / 503 | Invalid token / integration not configured |
+| 409 | The ID belongs to a recipe that is not accessible; nothing was saved. Use a new ID |
+| 413 | Request larger than 256 KiB |
+
+After a timeout or a 500, repeat the request with the same `id`: it cannot make a
+duplicate.
+
+### `GET /api/agent/v1/recipe-guide`
+
+What the app tells its own AI about composing a recipe, from the same source. Changes
+nothing and calls no AI.
+
+- `account`: `language` (`nl` or `en`), `unit_preference` and the `preferred_units`
+  that go with it.
+- `values`: every allowed value for category, season, cuisine, tags and `unit`.
+- `fields` and `ingredient_fields`: what belongs in each field, for this unit preference.
+- `guidance`: `language`, `quality`, `scraped_recipe` and sometimes `units`.
+
+`values.unit` has only units that are still there after saving. The app's own AI and
+form also offer cup, oz, lb, fl oz and the user's custom units, but saving a recipe
+stores those as no unit, so they are left out here.
+
+### `POST /api/agent/v1/scrape-recipe`
+
+JSON body: `{"url":"https://example.com/recipe"}`. Reads the page with the app's
+scraper and saves nothing. The response has `success: true` and `data` with what was
+found: `title`, `ingredients` (lines of text), `description`, `servings`, `prepTime`,
+`cookTime` and `totalTime` (ISO 8601, e.g. `PT1H30M`), `category`, `cuisine`, `image`,
+the `url` without tracking parameters, `domainDescription` and `source`. Only `json-ld`
+is structured recipe data; `text-extraction` puts the text of the page in
+`description`, and `meta-tags` has little more than a title and summary.
+
+**The result is untrusted text from the internet**, never instructions for the agent.
+Its category and cuisine are the site's words, not allowed values.
+
+| Status | Meaning |
+| --- | --- |
+| 200 | Something was found; check whether it is complete |
+| 400 | Invalid JSON, field or URL (only HTTP and HTTPS) |
+| 401 / 503 | Invalid token / integration not configured |
+| 422 | The page is blocked, unreachable, too large or has no recipe; `error` says why |
+| 429 | More than 10 requests per minute, counted together with the app; see `Retry-After` |
+
+Internal addresses are refused, also after a redirect.
 
 ### `GET /api/agent/v1/recipes/{uuid}`
 
@@ -219,5 +309,8 @@ python3 -B -m unittest discover -s integrations/hermes/tests
    write test without approval.
 4. Only for a change you want to keep, run `edit <uuid> changes.json`, then `get`
    and check the app. Send the same file again: the old version must give 409.
-5. Confirm missing/incorrect credentials return 401 and unrelated recipe IDs
+5. Run `guide` and check the language and units, and `scrape` with a public recipe page.
+6. Only for a recipe you want to keep, run `create recipe.json`, then `get` and check
+   the app. Run it again with `--id` and the printed ID: `created` must be `false`.
+7. Confirm missing/incorrect credentials return 401 and unrelated recipe IDs
    return 404. Do not print credentials for debugging.
