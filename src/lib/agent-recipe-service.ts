@@ -4,6 +4,9 @@ import { db } from "@/db";
 import { recipes, recipeCategoryEnum } from "@/db/schema";
 import { recipeAccessCondition } from "@/lib/partnership-service";
 import { toRecipeResponse } from "@/lib/recipe-response-mapper";
+import { RecipeValidator } from "@/lib/recipe-validator";
+import { RecipePutBodySchema } from "@/lib/request-schemas";
+import type { RecipeIngredient, RecipeSection } from "@/types/recipe";
 
 export const agentRecipeIdSchema = z.uuid();
 export const agentEatenBodySchema = z.object({ date: z.iso.date().optional() }).strict();
@@ -20,7 +23,51 @@ export const agentRecipeQuerySchema = z.object({
   { message: "last_eaten_before requires a recorded date" },
 );
 
+export const AGENT_EDIT_MAX_BYTES = 256 * 1024;
+const MAX_INGREDIENTS = 200;
+const MAX_SECTIONS = 50;
+const MAX_INSTRUCTIONS_LENGTH = 50_000;
+
+/** The app's own field rules, limited to the fields an agent may replace. */
+export const agentRecipeEditSchema = RecipePutBodySchema
+  .pick({ ingredients: true, description: true, sections: true })
+  .extend({
+    // Exactly what GET returned as updated_at; null when the recipe has none.
+    expected_updated_at: z.iso.datetime({ precision: 3 }).nullable(),
+  })
+  .strict()
+  .refine(
+    ({ ingredients, description, sections }) =>
+      ingredients !== undefined || description !== undefined || sections !== undefined,
+    { message: "Provide at least one of ingredients, description and sections" },
+  )
+  .refine(
+    ({ ingredients = [], sections = [] }) =>
+      ingredients.length <= MAX_INGREDIENTS &&
+      sections.flatMap((section) => section.ingredients).length <= MAX_INGREDIENTS,
+    { message: `A recipe can have at most ${MAX_INGREDIENTS} ingredients` },
+  )
+  .refine(({ sections = [] }) => sections.length <= MAX_SECTIONS, {
+    message: `A recipe can have at most ${MAX_SECTIONS} sections`,
+  })
+  .refine(
+    ({ description = "", sections = [] }) =>
+      [description, ...sections.map((section) => section.instructions)]
+        .every((text) => text.length <= MAX_INSTRUCTIONS_LENGTH),
+    { message: `Instructions must be ${MAX_INSTRUCTIONS_LENGTH} characters or fewer` },
+  );
+
 type RecipeQuery = z.infer<typeof agentRecipeQuerySchema>;
+type RecipeEdit = z.infer<typeof agentRecipeEditSchema>;
+
+/** Dates are explicit nulls here, so an agent can tell "none" from "missing". */
+function toAgentRecipe(row: typeof recipes.$inferSelect) {
+  return {
+    ...toRecipeResponse(row),
+    last_eaten: row.lastEaten?.toISOString() ?? null,
+    updated_at: row.updatedAt?.toISOString() ?? null,
+  };
+}
 
 export async function listAgentRecipes(userId: string, query: RecipeQuery) {
   const conditions = [await recipeAccessCondition(userId)];
@@ -71,7 +118,41 @@ export async function getAgentRecipe(userId: string, id: string) {
   const access = await recipeAccessCondition(userId);
   const [row] = await db.select().from(recipes)
     .where(and(eq(recipes.id, id), access)).limit(1);
-  return row ? { ...toRecipeResponse(row), last_eaten: row.lastEaten?.toISOString() ?? null } : null;
+  return row ? toAgentRecipe(row) : null;
+}
+
+/** Replaces the supplied fields, only while the recipe is still the version the agent read. */
+export async function editAgentRecipe(userId: string, id: string, edit: RecipeEdit) {
+  const content = RecipeValidator.normalizeIngredientsAndSections({
+    ingredients: edit.ingredients as RecipeIngredient[] | undefined,
+    sections: edit.sections as RecipeSection[] | undefined,
+  });
+  if (content.error !== null) return { status: "invalid" as const, error: content.error };
+
+  const accessible = and(eq(recipes.id, id), await recipeAccessCondition(userId));
+  // The column has microseconds (DEFAULT now()), the API returns milliseconds.
+  const storedVersion = sql`date_trunc('milliseconds', ${recipes.updatedAt})`;
+  const unchanged = edit.expected_updated_at === null
+    ? isNull(recipes.updatedAt)
+    : sql`${storedVersion} = ${edit.expected_updated_at}::timestamp`;
+
+  // Nutrition stays as it is, like when a recipe is edited in the app: its cache
+  // key no longer matches, so the next estimate is recalculated.
+  const [row] = await db.update(recipes)
+    .set({
+      ...content.data,
+      ...(edit.description !== undefined && { description: edit.description }),
+      // Always a later millisecond than the replaced version, even when clocks
+      // differ or two edits arrive together. GREATEST ignores a NULL version.
+      updatedAt: sql`greatest(${new Date().toISOString()}::timestamp, ${storedVersion} + interval '1 millisecond')`,
+    })
+    .where(and(accessible, unchanged))
+    .returning();
+  if (row) return { status: "updated" as const, recipe: toAgentRecipe(row) };
+
+  // Nothing was written. This read only decides which error to report.
+  const [existing] = await db.select({ id: recipes.id }).from(recipes).where(accessible).limit(1);
+  return { status: existing ? "conflict" as const : "not_found" as const };
 }
 
 export async function markAgentRecipeEaten(userId: string, id: string, date: string) {
