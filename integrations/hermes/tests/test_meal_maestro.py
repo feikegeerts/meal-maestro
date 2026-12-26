@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -65,9 +66,9 @@ class ClientTests(unittest.TestCase):
         self.server.server_close()
         self.thread.join()
 
-    def run_client(self, *args):
-        result = subprocess.run([sys.executable, str(CLIENT), *args],
-                                env=self.env, capture_output=True, text=True, timeout=5)
+    def run_client(self, *args, stdin=""):
+        result = subprocess.run([sys.executable, str(CLIENT), *args], input=stdin,
+                                env=self.env, capture_output=True, encoding="utf-8", timeout=5)
         self.assertNotIn(TOKEN, result.stdout + result.stderr)
         return result
 
@@ -95,6 +96,39 @@ class ClientTests(unittest.TestCase):
         result = self.run_client("mark-eaten", RECIPE_ID, "--date", "2026-01-01")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(self.calls[0]["body"]), {"date": "2026-01-01"})
+
+    def test_edit_sends_changes_from_stdin_or_a_file(self):
+        changes = {"expected_updated_at": "2026-01-01T10:00:00.123Z",
+                   "ingredients": [{"id": "i1", "name": "Crème fraîche", "amount": 0.5, "unit": None}]}
+        text = json.dumps(changes, ensure_ascii=False)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "changes.json"
+            path.write_text(text, encoding="utf-8")
+            results = [self.run_client("edit", RECIPE_ID, "-", stdin=text),
+                       self.run_client("edit", RECIPE_ID, str(path))]
+        for result, call in zip(results, self.calls, strict=True):
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((call["method"], call["path"]), ("PATCH", "/api/agent/v1/recipes/" + RECIPE_ID))
+            self.assertEqual(json.loads(call["body"]), changes)
+
+    def test_edit_never_retries_a_conflict(self):
+        self.status = 409
+        self.payload = {"error": "do-not-print"}
+        result = self.run_client("edit", RECIPE_ID, "-", stdin='{"expected_updated_at": null, "description": "Bake"}')
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("HTTP 409", result.stderr)
+        self.assertIn("nothing was saved", result.stderr)
+        self.assertNotIn("do-not-print", result.stderr)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_edit_rejects_unusable_changes_without_a_request(self):
+        for text in ("", "{", "[]", '{"description": "Bake"}'):
+            with self.subTest(text=text):
+                self.assertEqual(self.run_client("edit", RECIPE_ID, "-", stdin=text).returncode, 2)
+        self.assertEqual(self.run_client("edit", RECIPE_ID, "/does/not/exist.json").returncode, 2)
+        self.assertEqual(self.run_client("edit", "../../admin", "-", stdin="{}").returncode, 2)
+        self.assertEqual(self.calls, [])
 
     def test_shopping_list(self):
         result = self.run_client("shopping-list")

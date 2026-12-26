@@ -39,6 +39,22 @@ def shopping_item(parser, values):
     return item
 
 
+def recipe_changes(parser, source):
+    try:
+        if source == "-":
+            changes = json.loads(sys.stdin.buffer.read())
+        else:
+            with open(source, "rb") as file:
+                changes = json.loads(file.read())
+    except OSError:
+        parser.error("cannot read the changes file")
+    except ValueError:
+        parser.error("the changes are not valid JSON")
+    if not isinstance(changes, dict) or "expected_updated_at" not in changes:
+        parser.error("the changes must be a JSON object with expected_updated_at from get")
+    return changes
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -54,6 +70,9 @@ def main():
     eaten = commands.add_parser("mark-eaten")
     eaten.add_argument("id", type=item_id)
     eaten.add_argument("--date")
+    editing = commands.add_parser("edit")
+    editing.add_argument("id", type=item_id)
+    editing.add_argument("file", help="JSON file with expected_updated_at and the changed fields; - for stdin")
     commands.add_parser("shopping-list")
     adding = commands.add_parser("shopping-add")
     adding.add_argument("--item", action="append", nargs="+", required=True,
@@ -96,6 +115,9 @@ def main():
             path += "/eaten"
             method = "PUT"
             body = json.dumps({"date": args.date} if args.date else {}).encode("utf-8")
+        elif args.command == "edit":
+            method = "PATCH"
+            body = json.dumps(recipe_changes(parser, args.file)).encode("utf-8")
 
     request = urllib.request.Request(origin + path, data=body, method=method, headers={
         "Authorization": "Bearer " + token,
@@ -106,6 +128,10 @@ def main():
         with urllib.request.build_opener(NoRedirect()).open(request, timeout=30) as response:
             result = json.load(response)
     except urllib.error.HTTPError as error:
+        if args.command == "edit" and error.code == 409:
+            # Never retried here: the user has to approve the change again.
+            parser.exit(1, "Meal Maestro API returned HTTP 409: the recipe changed since it was read; "
+                           "nothing was saved. Run get and show the change again.\n")
         # Print only status, not headers, URLs, credentials or untrusted HTML.
         parser.exit(1, "Meal Maestro API returned HTTP %s; no success confirmed.\n" % error.code)
     except (urllib.error.URLError, TimeoutError, ValueError):
