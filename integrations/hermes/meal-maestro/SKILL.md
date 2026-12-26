@@ -114,8 +114,8 @@ Rules for the JSON:
   `ingredients` with the ingredients of all sections in order; search and nutrition
   use that list.
 - `amount` is a positive number or `null`. Units are `g`, `kg`, `ml`, `l`, `tbsp`,
-  `tsp`, `clove`, `naar smaak` or `null` for pieces. Any other unit is stored as
-  `null` without an error, so put it in the name, e.g. “blik tomaten”.
+  `tsp`, `clove`, `naar smaak` or `null` for pieces. Any other unit is
+  rejected, so put it in the name, e.g. “blik tomaten”.
 - If ingredients change, also check whether the instructions still mention the old
   ones, and propose that change too.
 

@@ -28,6 +28,15 @@ const MAX_INGREDIENTS = 200;
 const MAX_SECTIONS = 50;
 const MAX_INSTRUCTIONS_LENGTH = 50_000;
 
+const PIECE_UNITS = ["stuk", "stuks", "units.stuk", "pieces"];
+
+/** The app stores a unit it does not know as null. An agent has to hear about that. */
+function losesUnit(ingredient: { unit?: string | null }) {
+  const unit = ingredient.unit?.trim();
+  return !!unit && !PIECE_UNITS.includes(unit.toLowerCase()) &&
+    RecipeValidator.normalizeIngredient(ingredient as RecipeIngredient).unit === null;
+}
+
 /** The app's own field rules, limited to the fields an agent may replace. */
 export const agentRecipeEditSchema = RecipePutBodySchema
   .pick({ ingredients: true, description: true, sections: true })
@@ -40,6 +49,18 @@ export const agentRecipeEditSchema = RecipePutBodySchema
     ({ ingredients, description, sections }) =>
       ingredients !== undefined || description !== undefined || sections !== undefined,
     { message: "Provide at least one of ingredients, description and sections" },
+  )
+  // Replacing a field with nothing would silently wipe the recipe.
+  .refine(({ ingredients }) => ingredients?.length !== 0, {
+    message: "The ingredient list cannot be empty",
+  })
+  .refine(({ description }) => description === undefined || description.trim() !== "", {
+    message: "The instructions cannot be empty",
+  })
+  .refine(
+    ({ ingredients = [], sections = [] }) =>
+      ![...ingredients, ...sections.flatMap((section) => section.ingredients)].some(losesUnit),
+    { message: "Unknown unit: use g, kg, ml, l, tbsp, tsp, clove, 'naar smaak' or null, and put any other unit in the name" },
   )
   .refine(
     ({ ingredients = [], sections = [] }) =>

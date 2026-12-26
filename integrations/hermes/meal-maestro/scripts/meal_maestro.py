@@ -132,6 +132,12 @@ def main():
             # Never retried here: the user has to approve the change again.
             parser.exit(1, "Meal Maestro API returned HTTP 409: the recipe changed since it was read; "
                            "nothing was saved. Run get and show the change again.\n")
+        if args.command == "edit" and error.code == 400:
+            try:
+                reason = json.load(error)["error"]
+            except (ValueError, KeyError, TypeError):
+                reason = "invalid changes"
+            parser.exit(1, "Meal Maestro API returned HTTP 400: %s; nothing was saved.\n" % str(reason)[:500])
         # Print only status, not headers, URLs, credentials or untrusted HTML.
         parser.exit(1, "Meal Maestro API returned HTTP %s; no success confirmed.\n" % error.code)
     except (urllib.error.URLError, TimeoutError, ValueError):

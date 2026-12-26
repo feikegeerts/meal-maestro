@@ -122,6 +122,17 @@ class ClientTests(unittest.TestCase):
         self.assertNotIn("do-not-print", result.stderr)
         self.assertEqual(len(self.calls), 1)
 
+    def test_edit_shows_why_changes_were_rejected(self):
+        changes = '{"expected_updated_at": null, "description": "Bake"}'
+        self.status = 400
+        for payload, expected in (({"error": "Unknown unit"}, "Unknown unit"), (["do-not-print"], "invalid changes")):
+            with self.subTest(payload=payload):
+                self.payload = payload
+                result = self.run_client("edit", RECIPE_ID, "-", stdin=changes)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("HTTP 400: " + expected, result.stderr)
+                self.assertNotIn("do-not-print", result.stderr)
+
     def test_edit_rejects_unusable_changes_without_a_request(self):
         for text in ("", "{", "[]", '{"description": "Bake"}'):
             with self.subTest(text=text):

@@ -142,8 +142,9 @@ Replaces the ingredients and/or instructions of an existing recipe:
 
 At least one of the last three is required. A supplied field replaces the whole
 stored field, and omitted fields stay untouched. Validation and normalization are
-those of the app: units it does not know are stored as `null`, and unknown
-properties of an ingredient or section are dropped.
+those of the app, except that a unit the app does not know is rejected instead of
+stored as `null`. Unknown properties of an ingredient or section are dropped. An
+empty ingredient list or empty instructions are rejected.
 
 The fields are not kept in sync. When a recipe has sections the app shows only
 those, while search and nutrition use `ingredients`. So send `ingredients` as well,

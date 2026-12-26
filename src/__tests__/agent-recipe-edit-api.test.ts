@@ -191,6 +191,10 @@ describe("agent recipe edit", () => {
     ["a section without ingredients", { sections: [{ ...section, ingredients: [] }] }],
     ["a section without a title", { sections: [{ ...section, title: " " }] }],
     ["a negative amount in a section", { sections: [{ ...section, ingredients: [{ ...pita, amount: -1 }] }] }],
+    ["an empty ingredient list", { ingredients: [] }],
+    ["blank instructions", { description: " \n" }],
+    ["a unit the app would drop", { ingredients: [{ ...pita, unit: "blik" }] }],
+    ["such a unit in a section", { sections: [{ ...section, ingredients: [{ ...pita, unit: "cup" }] }] }],
   ])("rejects %s", async (_name, changes) => {
     const response = await edit(changes);
     expect(response.status).toBe(400);
