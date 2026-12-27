@@ -199,6 +199,36 @@ export class RecipeValidator {
     });
   }
 
+  /**
+   * Validates and normalizes the ingredients and sections of a partial recipe
+   * update. Omitted fields stay omitted, so they are not written.
+   */
+  static normalizeIngredientsAndSections(input: {
+    ingredients?: RecipeIngredient[];
+    sections?: RecipeSection[];
+  }):
+    | { error: string }
+    | {
+        error: null;
+        data: { ingredients?: RecipeIngredient[]; sections?: RecipeSection[] };
+      } {
+    const data: { ingredients?: RecipeIngredient[]; sections?: RecipeSection[] } = {};
+
+    if (input.ingredients !== undefined) {
+      const error = RecipeValidator.validateIngredients(input.ingredients);
+      if (error) return { error };
+      data.ingredients = input.ingredients.map(RecipeValidator.normalizeIngredient);
+    }
+
+    if (input.sections !== undefined) {
+      const errors: string[] = [];
+      data.sections = RecipeValidator.validateAndNormalizeSections(input.sections, errors);
+      if (errors.length > 0) return { error: errors.join("; ") };
+    }
+
+    return { error: null, data };
+  }
+
   static normalizeReference(reference: unknown, errors: string[]): string | null {
     const normalized = typeof reference === "string" ? reference.trim() : null;
     if (normalized && normalized.length > MAX_REFERENCE_LENGTH) {

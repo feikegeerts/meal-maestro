@@ -3,14 +3,9 @@ import { requireAuth } from "@/lib/auth-server";
 import { db } from "@/db";
 import { recipes } from "@/db/schema";
 import { and, desc, eq, ilike, or, sql, inArray, arrayOverlaps } from "drizzle-orm";
-import {
-  RecipeIngredient,
-  RecipeSection,
-  RecipesResponse,
-} from "@/types/recipe";
+import { RecipesResponse } from "@/types/recipe";
+import { buildNewRecipe } from "@/lib/new-recipe";
 import { toRecipeResponse } from "@/lib/recipe-response-mapper";
-import { normalizeUtensils } from "@/lib/recipe-utils";
-import { RecipeValidator } from "@/lib/recipe-validator";
 import { recipeAccessCondition } from "@/lib/partnership-service";
 import { cleanUpRecipeImages } from "@/lib/image-service";
 import {
@@ -166,147 +161,17 @@ export async function POST(request: NextRequest) {
   const { user } = authResult;
 
   try {
-    const rawBody = await request.json();
-    const parsed = parseBody(RecipePostBodySchema, rawBody);
+    const parsed = parseBody(RecipePostBodySchema, await request.json());
     if (!parsed.success) return parsed.error;
 
-    const {
-      title,
-      ingredients,
-      servings,
-      description,
-      category,
-      cuisine,
-      diet_types,
-      cooking_methods,
-      dish_types,
-      proteins,
-      occasions,
-      characteristics,
-      season,
-      nutrition,
-      sections,
-      reference,
-      pairing_wine,
-      notes,
-      utensils,
-    } = parsed.data;
-
-    const hasSections = Array.isArray(sections) && sections.length > 0;
-    const bodyRecord = rawBody as Record<string, unknown>;
-    const validationErrors: string[] = [];
-
-    const normalizedReference = RecipeValidator.normalizeReference(reference, validationErrors);
-    const normalizedPairingWine = RecipeValidator.normalizePairingWine(pairing_wine, validationErrors);
-    const normalizedNotes = RecipeValidator.normalizeNotes(notes, validationErrors);
-    const normalizedUtensils = normalizeUtensils(utensils, validationErrors) ?? [];
-
-    const {
-      prepTime: normalizedPrepTime,
-      cookTime: normalizedCookTime,
-      totalTime: normalizedTotalTime,
-    } = RecipeValidator.normalizeTimes(bodyRecord, validationErrors);
-
-    if ((!ingredients || ingredients.length === 0) && !hasSections) {
-      return NextResponse.json(
-        {
-          error:
-            "At least one ingredient is required unless sections are provided",
-        },
-        { status: 400 },
-      );
+    const newRecipe = buildNewRecipe(parsed.data);
+    if (newRecipe.error !== null) {
+      return NextResponse.json({ error: newRecipe.error }, { status: 400 });
     }
-
-    if ((!description || description.trim().length === 0) && !hasSections) {
-      return NextResponse.json(
-        { error: "Description is required unless sections are provided" },
-        { status: 400 },
-      );
-    }
-
-    const ingredientsArray = Array.isArray(ingredients) ? ingredients : [];
-
-    const ingredientError = RecipeValidator.validateIngredients(ingredientsArray as RecipeIngredient[]);
-    if (ingredientError) {
-      return NextResponse.json({ error: ingredientError }, { status: 400 });
-    }
-
-    // Normalize ingredient amounts and units
-    const normalizedIngredients = (ingredientsArray as RecipeIngredient[]).map(RecipeValidator.normalizeIngredient);
-
-    // Validate and normalize sections
-    let normalizedSections: RecipeSection[] | undefined;
-    if (hasSections) {
-      const sectionErrors: string[] = [];
-      normalizedSections = RecipeValidator.validateAndNormalizeSections(
-        sections as RecipeSection[],
-        sectionErrors,
-      );
-
-      if (sectionErrors.length > 0) {
-        return NextResponse.json(
-          { error: sectionErrors.join("; ") },
-          { status: 400 },
-        );
-      }
-    }
-
-    if (validationErrors.length > 0) {
-      return NextResponse.json(
-        { error: validationErrors.join("; ") },
-        { status: 400 },
-      );
-    }
-
-    const descriptionToStore =
-      description && description.trim().length > 0
-        ? description
-        : hasSections
-          ? (normalizedSections
-              ?.map((section) =>
-                section.title
-                  ? `${section.title}: ${section.instructions}`
-                  : section.instructions,
-              )
-              .join("\n\n") ?? "")
-          : "";
 
     const [recipe] = await db
       .insert(recipes)
-      .values({
-        title,
-        ingredients: normalizedIngredients,
-        sections: normalizedSections ?? [],
-        servings: parseInt(String(servings)),
-        description: descriptionToStore,
-        reference:
-          normalizedReference && normalizedReference.length > 0
-            ? normalizedReference
-            : null,
-        prepTime: (normalizedPrepTime as number) ?? null,
-        cookTime: (normalizedCookTime as number) ?? null,
-        totalTime: (normalizedTotalTime as number) ?? null,
-        pairingWine:
-          normalizedPairingWine && normalizedPairingWine.length > 0
-            ? normalizedPairingWine
-            : null,
-        notes:
-          normalizedNotes && normalizedNotes.trim().length > 0
-            ? normalizedNotes.trim()
-            : null,
-        utensils: normalizedUtensils,
-        category,
-        cuisine,
-        dietTypes: diet_types || [],
-        cookingMethods: cooking_methods || [],
-        dishTypes: dish_types || [],
-        proteins: proteins || [],
-        occasions: occasions || [],
-        characteristics: characteristics || [],
-        season,
-        nutrition: nutrition ?? null,
-        userId: user.id,
-      })
+      .values({ ...newRecipe.values, userId: user.id })
       .returning();
 
     return NextResponse.json(
