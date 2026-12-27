@@ -96,7 +96,7 @@ const CUSTOM_UNIT_LIMIT = 25;
 export function createRecipeFormFunction(
   unitPreference?: string,
   customUnits?: string[]
-): OpenAI.Chat.Completions.ChatCompletionTool {
+): OpenAI.Chat.Completions.ChatCompletionFunctionTool {
   const allowedUnitsBase = getAllowedUnits(unitPreference);
   let filteredCustom: string[] = [];
 

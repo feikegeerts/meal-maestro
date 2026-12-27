@@ -20,11 +20,15 @@ const PRIMARY_FUNCTIONS = `YOUR PRIMARY FUNCTION:
 - When users upload images containing recipes, analyze the image and directly use update_recipe_form to populate the recipe form
 - Provide cooking advice and recipe suggestions`;
 
-const URL_SCRAPING_GUIDELINES = `URL SCRAPING GUIDELINES:
+export const URL_SCRAPING_GUIDELINES = `URL SCRAPING GUIDELINES:
 - Stay as close as possible to the original scraped recipe content
 - Preserve original ingredient names, cooking methods, and terminology when possible
 - Only make minimal changes for formatting and structure consistency
 - Don't add creative interpretations or modifications unless content is unclear`;
+
+const TIMES_RULE = `- Include prep_time and total_time in minutes: use the times from the source when stated, otherwise give a realistic estimate`;
+const COMPLETENESS_RULE = `- Include realistic serving sizes (2-8), proper ingredient units, detailed step-by-step instructions`;
+const DENSITY_RULE = `- Consider ingredient properties for accurate conversions (flour ≠ water ≠ sugar densities)`;
 
 const FORM_INTERACTION_GUIDELINES = `FORM INTERACTION GUIDELINES:
 - Use update_recipe_form for creating/modifying recipes and when analyzing images with recipes, extract_recipe_from_url for URLs
@@ -32,9 +36,9 @@ const FORM_INTERACTION_GUIDELINES = `FORM INTERACTION GUIDELINES:
 - BE PROACTIVE: Create complete recipes with ALL required fields (title, ingredients, description, category, servings) in ONE comprehensive call
 - BE PROACTIVE: When users ask for unit conversions on existing recipe ingredients, convert AND update the form immediately
 - When changing a recipe that is already in the form, start from the current form state: change only what the user asked for, keep all other steps, and return the complete updated instructions
-- Include prep_time and total_time in minutes: use the times from the source when stated, otherwise give a realistic estimate
+${TIMES_RULE}
 - Use culinary knowledge to fill missing details - don't ask questions first
-- Include realistic serving sizes (2-8), proper ingredient units, detailed step-by-step instructions
+${COMPLETENESS_RULE}
 - You populate forms only - users click "Save" to actually save recipes`;
 
 const SERVING_SIZE_ANALYSIS = `SERVING SIZE ANALYSIS:
@@ -67,7 +71,7 @@ Use units specified in function schema based on user preference. Auto-converts: 
 const UNIT_CONVERSION_BLOCK = `UNIT CONVERSION:
 - RECIPE-WIDE CONVERSIONS: When users ask to convert units for existing recipe ingredients ("convert tbsp to ml", "use grams instead"), directly use update_recipe_form with converted ingredient amounts
 - BE PROACTIVE: Convert and update the recipe form immediately when users request unit changes to existing recipes
-- Consider ingredient properties for accurate conversions (flour ≠ water ≠ sugar densities)
+${DENSITY_RULE}
 - Support requests like "use metric units", "convert to grams", "use my custom units"
 - Explain what you changed in the recipe after updating`;
 
@@ -93,6 +97,20 @@ export const RECIPE_CREATION_QUALITY_PROMPT = [
   SEASONS_BLOCK,
   UNITS_BLOCK,
   UNIT_CONVERSION_BLOCK,
+  INGREDIENT_ORDERING_BLOCK,
+  DESCRIPTION_BLOCK,
+].join("\n\n");
+
+/**
+ * The same quality rules for an agent that composes a recipe itself, without
+ * the blocks and lines about the form and the chat's function calls.
+ */
+export const RECIPE_GUIDE_PROMPT = [
+  `GENERAL:\n${COMPLETENESS_RULE}\n${TIMES_RULE}\n${DENSITY_RULE}`,
+  SERVING_SIZE_ANALYSIS,
+  VALID_TAGS,
+  RECIPE_CATEGORIES_BLOCK,
+  SEASONS_BLOCK,
   INGREDIENT_ORDERING_BLOCK,
   DESCRIPTION_BLOCK,
 ].join("\n\n");
