@@ -10,6 +10,7 @@ export default [
       "**/.next/**",
       "**/node_modules/**",
       "**/.venv/**",
+      ".worktrees/**",
       "coverage/**",
       "playwright-report/**",
       "public/**",
