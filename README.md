@@ -258,7 +258,8 @@ approval.
 
 1. Push the release to `preview`.
 2. Start the workflow on `preview` (Actions → Migrate production database → Run workflow).
-3. Read the plan in the run summary: commit, changed files and their SQL.
+3. Read the plan in the run summary: commit, SQL, and other changed files that
+   decide what runs with the secret (such as `drizzle.config.ts` and the lockfile).
 4. Approve the `migrate` job.
 5. After it succeeds, merge the release to `main`.
 

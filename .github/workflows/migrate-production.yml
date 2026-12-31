@@ -75,6 +75,20 @@ jobs:
                 done
             fi
             echo
+            echo "### Other changes that decide what runs with the secret"
+            echo
+            other="$(git diff --no-renames --name-status origin/main HEAD -- \
+              .github/ drizzle.config.ts package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc .pnpmrc)"
+            if [[ -z "$other" ]]; then
+              echo "None."
+            else
+              echo "**Review these before approving.** A normal release changes the version in \`package.json\`."
+              echo
+              printf '%s\n' "$other" | sed 's/^/    /'
+              echo
+              echo "[Compare with main](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${sha})"
+            fi
+            echo
             echo "### All migration files in this commit"
             echo
             git ls-files -- 'drizzle/*.sql' | sed 's/^/    /'
