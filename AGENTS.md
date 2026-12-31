@@ -78,7 +78,7 @@ Environment variables live in `.env.local`; the committed template is `.env.exam
 - Google sign-in is configured in the Neon Console: OAuth Client ID/secret from Google Cloud Console, with redirect URI `{NEON_AUTH_BASE_URL}/callback/google`. Email/password sign-in also exists. Localhost is pre-approved by Neon Auth; deployed origins must be added as trusted domains in Neon Auth or login fails with `Invalid origin`.
 - If a service/account is missing, tell the user which account and setting to create/fill in (point to `docs/fork-setup.md`) instead of fabricating credentials or bypassing validation.
 - `next.config.ts` contains maintainer-specific values (`allowedDevOrigins` NAS hostname; `images.remotePatterns` for `images.meal-maestro.com` and `**.r2.dev`). Update only when relevant to the fork; do not assume `meal-maestro.com` is the fork's domain.
-- Do not run `pnpm db:migrate:prod` or destructive DB scripts unless the user explicitly asks and has confirmed the target is their own database.
+- Never run migrations against production from a computer; the release applies them after the owner approves (see README). Do not run destructive DB scripts unless the user explicitly asks and has confirmed the target is their own database.
 
 ### Test Tooling Note
 

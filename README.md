@@ -214,7 +214,6 @@ pnpm test:e2e             # Run Playwright browser tests
 pnpm verify               # Full check: type-check + lint + tests
 pnpm db:generate          # Generate Drizzle migration
 pnpm db:migrate           # Apply migrations (local)
-pnpm db:migrate:prod      # Apply migrations (production env)
 pnpm db:studio            # Open Drizzle Studio
 ```
 
