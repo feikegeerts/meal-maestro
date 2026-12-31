@@ -248,7 +248,33 @@ Any test that transitively imports `@/db` must mock it to prevent Neon from conn
   - `preview` → auto-deploys to Vercel preview environment on push, always available at `https://meal-maestro-preview.vercel.app`
   - `main` → production after the `preview` → `main` pull request is merged
   - Feature branches → pull request to `preview`, not to `main`
-- **DB migrations**: run separately via `pnpm db:migrate` or `pnpm db:migrate:prod`
+- **DB migrations**: locally via `pnpm db:migrate`; production runs in CI, see below
+
+#### Production migrations
+
+CI applies the migrations in `drizzle/` to production as part of a release:
+
+1. The release is merged to `main` and the tests pass.
+2. `Migration Plan` compares `drizzle/` with the last successful release and shows
+   the SQL in the run summary.
+3. If something changed, `Migrate Production Database` waits for the owner's
+   approval. Releases without migrations skip this step.
+4. The new version is deployed only after the migration succeeded. A rejected or
+   failed migration stops the deployment; the next run offers it again.
+
+The previous version stays live while the migration runs, so migrations must be
+compatible with it (for example, add columns first and drop old ones in a later
+release). Reject waiting runs that a newer release has replaced.
+
+To run the migrations without a release, start the CI/CD workflow manually on
+`main`. That also asks for approval and does not deploy.
+
+One-time setup by the repository owner, in this order:
+
+1. Create the environment `production-db` (Settings → Environments).
+2. Add yourself as required reviewer and allow only the branch `main`.
+3. Only then add the environment secret `DATABASE_URL`. GitHub creates a missing
+   environment without any protection when a workflow first uses it.
 
 ### Releases
 
