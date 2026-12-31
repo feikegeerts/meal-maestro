@@ -78,7 +78,7 @@ Environment variables live in `.env.local`; the committed template is `.env.exam
 - Google sign-in is configured in the Neon Console: OAuth Client ID/secret from Google Cloud Console, with redirect URI `{NEON_AUTH_BASE_URL}/callback/google`. Email/password sign-in also exists. Localhost is pre-approved by Neon Auth; deployed origins must be added as trusted domains in Neon Auth or login fails with `Invalid origin`.
 - If a service/account is missing, tell the user which account and setting to create/fill in (point to `docs/fork-setup.md`) instead of fabricating credentials or bypassing validation.
 - `next.config.ts` contains maintainer-specific values (`allowedDevOrigins` NAS hostname; `images.remotePatterns` for `images.meal-maestro.com` and `**.r2.dev`). Update only when relevant to the fork; do not assume `meal-maestro.com` is the fork's domain.
-- Never run migrations against production from a computer; the release applies them after the owner approves (see README). Do not run destructive DB scripts unless the user explicitly asks and has confirmed the target is their own database.
+- Never run migrations against the upstream production database from a computer; the release applies them after the owner approves (see "Production migrations" in `README.md`). Do not run destructive DB scripts unless the user explicitly asks and has confirmed the target is their own database.
 
 ### Test Tooling Note
 
@@ -240,7 +240,7 @@ This project uses **Conventional Commits** for a readable history. Release notes
 **Rules:**
 - Keep commits scoped to one logical change.
 - Before finishing: run lint + test.
-- If migration added: mention `DB MIGRATION` in commit body.
+- If migration added: mention `DB MIGRATION` in commit body and in the release pull request, below the `---` line.
 - Reference ToDo item IDs if closing roadmap tasks.
 - Select release versions explicitly with `pnpm version patch|minor|major --no-git-tag-version`.
 - Do not create or push release tags from `preview`; the release workflow tags the merged `main` commit.
@@ -250,12 +250,13 @@ This project uses **Conventional Commits** for a readable history. Release notes
 
 1. Develop and validate changes on `preview`. Feature branches target `preview`, never `main`: CI does not run for other pull requests to `main`, and `main` requires it.
 2. Before the production PR, run `pnpm version <patch|minor|major> --no-git-tag-version` on `preview`, commit the package version, and push it.
-3. Open the `preview` → `main` pull request with the release notes as its description (see "Writing release notes") and let the user read them before merging.
-4. Merge the `preview` → `main` pull request with a **merge commit** after CI passes (type check, lint, unit, integration and E2E tests; see `docs/e2e-testing.md`). CI runs once, on the push to `preview`, and the pull request reuses that result. Never rebase or squash: that gives the commits new IDs on `main` and makes the branches diverge.
-5. After the `CI/CD` workflow succeeds for the `main` push, the `Release` workflow reads `package.json`, creates `v<version>` on the exact `main` commit, and publishes a GitHub Release with the notes from the pull request. Without a description it falls back to generated notes.
-6. If that release already exists, the workflow exits successfully without creating a duplicate.
+3. Open the `preview` → `main` pull request with the release notes as its description (see "Writing release notes") and ask the owner to review it. If the release contains a migration, say so and explain what the SQL does.
+4. The owner approves the pull request (`.github/CODEOWNERS`; new commits dismiss the approval). Merge it with a **merge commit** after CI passes (type check, lint, unit, integration and E2E tests; see `docs/e2e-testing.md`). CI runs once, on the push to `preview`, and the pull request reuses that result. Never rebase or squash: that gives the commits new IDs on `main` and makes the branches diverge.
+5. If `drizzle/` changed since the last successful release, the `main` run waits for the owner's approval in the `production-db` environment, applies the migrations and only then deploys. Migrations must work with the version that is still live.
+6. After the `CI/CD` workflow succeeds for the `main` push, the `Release` workflow reads `package.json`, creates `v<version>` on the exact `main` commit, and publishes a GitHub Release with the notes from the pull request. Without a description it falls back to generated notes.
+7. If that release already exists, the workflow exits successfully without creating a duplicate.
 
-There is no generated release PR or release approval step. The existing `preview` → `main` pull request remains the sole production gate. New release notes are maintained by GitHub Releases rather than by an automated commit to `CHANGELOG.md`.
+There is no generated release PR. Agents prepare the release; the owner approves the `preview` → `main` pull request and, when there are migrations, the database step. Do not work around either approval. New release notes are maintained by GitHub Releases rather than by an automated commit to `CHANGELOG.md`.
 
 Relevant workflow: `.github/workflows/release.yml`.
 
