@@ -250,6 +250,35 @@ Any test that transitively imports `@/db` must mock it to prevent Neon from conn
   - Feature branches → pull request to `preview`, not to `main`
 - **DB migrations**: run separately via `pnpm db:migrate` or `pnpm db:migrate:prod`
 
+#### Production migrations from GitHub Actions
+
+The [`Migrate production database`](.github/workflows/migrate-production.yml)
+workflow applies the migrations in `drizzle/` to the production database after an
+approval.
+
+1. Push the release to `preview`.
+2. Start the workflow on `preview` (Actions → Migrate production database → Run workflow).
+3. Read the plan in the run summary: commit, changed files and their SQL.
+4. Approve the `migrate` job.
+5. After it succeeds, merge the release to `main`.
+
+Migrations run while the previous version is still live, so they must stay
+compatible with it (for example, add columns first and drop old ones in a later
+release).
+
+GitHub only shows the "Run workflow" button once the workflow file exists on the
+default branch (`main`), so it can be used after the first release that
+contains it.
+
+One-time setup by the repository owner, in this order:
+
+1. Create the environment `production-db` (Settings → Environments).
+2. Add yourself as required reviewer and limit the deployment branches to
+   `preview` and `main`. Disallowing administrators to bypass the protection is
+   optional.
+3. Only then add the environment secret `DATABASE_URL`. GitHub creates a missing
+   environment without any protection when a workflow first uses it.
+
 ### Releases
 
 Releases use the package version already merged into `main`. Prepare a release on
