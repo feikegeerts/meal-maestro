@@ -108,10 +108,124 @@ jobs:
           url="$(pnpm dlx vercel@latest deploy --prebuilt --archive=tgz --token=${{ secrets.VERCEL_TOKEN }})"
           pnpm dlx vercel@latest alias set "$url" meal-maestro-preview.vercel.app --scope="$VERCEL_ORG_ID" --token=${{ secrets.VERCEL_TOKEN }}
 
+  # Decides whether this commit brings migrations that production may not have
+  # yet, and shows them. No environment and no secrets.
+  migration-plan:
+    name: Migration Plan
+    needs: ci
+    if: >-
+      github.repository == 'feikegeerts/meal-maestro' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      needed: ${{ steps.plan.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Compares with the last fully successful run on main, not with the previous
+      # commit: a rejected or failed migration is then offered again next time.
+      # SQL is printed as indented code, so it cannot change how the summary reads.
+      - name: Compare migrations with the last successful release
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""')"
+
+          if [[ -z "$base" ]] || ! git merge-base --is-ancestor "$base" HEAD; then
+            base=''
+            files="$(git ls-files -- 'drizzle/*.sql')"
+          else
+            files="$(git diff --no-renames --name-only --diff-filter=d "$base" HEAD -- 'drizzle/*.sql')"
+          fi
+
+          needed=false
+          if [[ "$GITHUB_EVENT_NAME" == 'workflow_dispatch' || -z "$base" ]] ||
+            ! git diff --quiet "$base" HEAD -- drizzle/ drizzle.config.ts; then
+            needed=true
+          fi
+
+          {
+            echo "## Production migrations"
+            echo
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Compared with: \`${base:-nothing, no earlier successful release found}\`"
+            echo "- Approval needed: **${needed}**"
+            echo
+            if [[ -z "$files" ]]; then
+              echo "No new or changed SQL files."
+            else
+              while IFS= read -r file; do
+                printf '### New or changed\n\n    %s\n\n' "$file"
+                git show "HEAD:${file}" | tr '\r' '\n' | sed 's/^/    /'
+                echo
+              done <<< "$files"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "needed=${needed}" >> "$GITHUB_OUTPUT"
+
+  # The production-db environment holds DATABASE_URL and waits for the owner's
+  # approval. Actions are pinned because this job handles a production secret.
+  migrate-production:
+    name: Migrate Production Database
+    needs: migration-plan
+    if: needs.migration-plan.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    concurrency:
+      group: migrate-production-database
+      cancel-in-progress: false
+    environment: production-db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No dependency cache: nothing from an earlier run ends up next to the secret.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # The only step that gets the secret. It calls the installed binary
+      # directly, so pnpm cannot start an install while the secret is set.
+      - name: Apply migrations
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [[ -z "${DATABASE_URL}" ]]; then
+            echo "::error::DATABASE_URL is empty. Add it as a secret of the production-db environment."
+            exit 1
+          fi
+          if ! ./node_modules/.bin/drizzle-kit migrate; then
+            echo "::error::Migration failed. drizzle-kit does not print the cause; check the SQL in the plan and the database."
+            exit 1
+          fi
+
   deploy-production:
     name: Deploy Production
-    needs: ci
-    if: github.repository == 'feikegeerts/meal-maestro' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [ci, migration-plan, migrate-production]
+    # Without migrations the migrate job is skipped. A rejected or failed
+    # migration stops the deployment.
+    if: >-
+      !cancelled() && github.repository == 'feikegeerts/meal-maestro' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'push' &&
+      needs.ci.result == 'success' && needs.migration-plan.result == 'success' &&
+      (needs.migrate-production.result == 'success' ||
+      (needs.migrate-production.result == 'skipped' && needs.migration-plan.outputs.needed == 'false'))
     runs-on: ubuntu-latest
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -119,7 +233,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          # The commit whose migrations were checked, not a newer one on main.
+          ref: ${{ github.sha }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

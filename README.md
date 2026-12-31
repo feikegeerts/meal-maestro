@@ -248,35 +248,31 @@ Any test that transitively imports `@/db` must mock it to prevent Neon from conn
   - `preview` → auto-deploys to Vercel preview environment on push, always available at `https://meal-maestro-preview.vercel.app`
   - `main` → production after the `preview` → `main` pull request is merged
   - Feature branches → pull request to `preview`, not to `main`
-- **DB migrations**: run separately via `pnpm db:migrate` or `pnpm db:migrate:prod`
+- **DB migrations**: locally via `pnpm db:migrate`; production runs in CI, see below
 
-#### Production migrations from GitHub Actions
+#### Production migrations
 
-The [`Migrate production database`](.github/workflows/migrate-production.yml)
-workflow applies the migrations in `drizzle/` to the production database after an
-approval.
+CI applies the migrations in `drizzle/` to production as part of a release:
 
-1. Push the release to `preview`.
-2. Start the workflow on `preview` (Actions → Migrate production database → Run workflow).
-3. Read the plan in the run summary: commit, SQL, and other changed files that
-   decide what runs with the secret (such as `drizzle.config.ts` and the lockfile).
-4. Approve the `migrate` job.
-5. After it succeeds, merge the release to `main`.
+1. The release is merged to `main` and the tests pass.
+2. `Migration Plan` compares `drizzle/` with the last successful release and shows
+   the SQL in the run summary.
+3. If something changed, `Migrate Production Database` waits for the owner's
+   approval. Releases without migrations skip this step.
+4. The new version is deployed only after the migration succeeded. A rejected or
+   failed migration stops the deployment; the next run offers it again.
 
-Migrations run while the previous version is still live, so they must stay
+The previous version stays live while the migration runs, so migrations must be
 compatible with it (for example, add columns first and drop old ones in a later
-release).
+release). Reject waiting runs that a newer release has replaced.
 
-GitHub only shows the "Run workflow" button once the workflow file exists on the
-default branch (`main`), so it can be used after the first release that
-contains it.
+To run the migrations without a release, start the CI/CD workflow manually on
+`main`. That also asks for approval and does not deploy.
 
 One-time setup by the repository owner, in this order:
 
 1. Create the environment `production-db` (Settings → Environments).
-2. Add yourself as required reviewer and limit the deployment branches to
-   `preview` and `main`. Disallowing administrators to bypass the protection is
-   optional.
+2. Add yourself as required reviewer and allow only the branch `main`.
 3. Only then add the environment secret `DATABASE_URL`. GitHub creates a missing
    environment without any protection when a workflow first uses it.
 
