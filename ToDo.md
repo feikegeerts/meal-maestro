@@ -1,7 +1,7 @@
 # Post-MVP Development Roadmap
 
 1. [ ] Record videos for the homepage
-1. [ ] Add markdown support for recipe description instead of default text area
+1. [x] Add markdown support for recipe description instead of default text area
 
 ## Neon Auth Migration Follow-ups
 

@@ -21,6 +21,7 @@ import { ServingSizeSelector } from "@/components/serving-size-selector";
 import { MarkAsEatenSplitButton } from "@/components/recipes/mark-as-eaten-split-button";
 import { useAddToShoppingList } from "@/components/recipes/add-to-shopping-list";
 import { CookModeSwitch, useCookMode } from "@/components/recipes/cook-mode";
+import { FormattedText } from "@/components/recipes/formatted-text";
 import { getTagLabels } from "@/components/recipes/recipe-table-helpers";
 import {
   ArrowLeft,
@@ -58,7 +59,7 @@ import {
   normalizeIngredientUnit,
   pluralizeUnit,
 } from "@/lib/recipe-utils";
-import { processInstructions } from "@/lib/utils";
+import { processFormattedInstructions } from "@/lib/formatted-text";
 import type { IngredientFormatterService } from "@/utils/ingredient-pluralization";
 import { UrlDetector } from "@/lib/url-detector";
 import { useTranslations } from "next-intl";
@@ -143,7 +144,7 @@ export function RecipeDetailView({
   const tShopping = useTranslations("shoppingList");
   const cookMode = useCookMode();
   const processedInstructions = useMemo(
-    () => processInstructions(recipe.description),
+    () => processFormattedInstructions(recipe.description),
     [recipe.description]
   );
   const nutrition = displayRecipe.nutrition ?? recipe.nutrition ?? null;
@@ -330,7 +331,7 @@ export function RecipeDetailView({
     instructions: string,
     cookKey?: string
   ) => {
-    const processed = processInstructions(instructions || "");
+    const processed = processFormattedInstructions(instructions || "");
 
     if (processed.isStepFormat && processed.steps.length > 1) {
       return (
@@ -363,7 +364,9 @@ export function RecipeDetailView({
                       index + 1
                     )}
                   </span>
-                  <span className="text-base leading-relaxed">{step}</span>
+                  <span className="text-base leading-relaxed">
+                    <FormattedText spans={step} withLinks={false} />
+                  </span>
                 </button>
               );
             }
@@ -373,7 +376,9 @@ export function RecipeDetailView({
                 <div className="flex-shrink-0 w-9 h-9 bg-card border-2 border-primary text-primary rounded-full flex items-center justify-center font-bold text-sm shadow-sm">
                   {index + 1}
                 </div>
-                <p className="leading-relaxed text-base">{step}</p>
+                <p className="leading-relaxed text-base">
+                  <FormattedText spans={step} />
+                </p>
               </div>
             );
           })}
@@ -383,14 +388,11 @@ export function RecipeDetailView({
 
     return (
       <div className="prose prose-sm max-w-none mb-5">
-        {processed.steps
-          .map((paragraph) => paragraph.trim())
-          .filter((paragraph) => paragraph.length > 0)
-          .map((paragraph, index) => (
-            <p key={index} className="leading-relaxed text-base">
-              {paragraph}
-            </p>
-          ))}
+        {processed.steps.map((paragraph, index) => (
+          <p key={index} className="leading-relaxed text-base">
+            <FormattedText spans={paragraph} />
+          </p>
+        ))}
       </div>
     );
   };
@@ -858,7 +860,7 @@ export function RecipeDetailView({
                             key={index}
                             className="text-sm text-muted-foreground leading-relaxed"
                           >
-                            {paragraph}
+                            <FormattedText spans={paragraph} />
                           </p>
                         )
                       )}

@@ -50,6 +50,7 @@ This document provides an exhaustive list of all implemented features in the Mea
 - Sort by what was not eaten for a while
 - Illustration of the dish for recipes without a photo
 - Cooking mode: keeps the screen on, tap ingredients and steps to check them off
+- Bold, italic and links in recipe instructions, with a small toolbar in the form
 - Add a photo while creating a recipe
 - Sortable columns in recipe table
 - Column visibility controls

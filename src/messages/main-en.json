@@ -367,7 +367,13 @@
     "filledByAssistant": "The form is filled in. Check it and save.",
     "metadataSummary": "Season, source, wine, utensils and notes",
     "tagsSummary": "Help you find the recipe later",
-    "instructionsHelper": "Put every step on a new line."
+    "instructionsHelper": "Put every step on a new line.",
+    "formatting": {
+      "label": "Formatting",
+      "bold": "Bold",
+      "italic": "Italic",
+      "link": "Link"
+    }
   },
   "categories": {
     "breakfast": "Breakfast",
