@@ -75,6 +75,7 @@ export class EmailTemplateService {
         ...localizedContent,
         // Add localized common strings
         ...commonStrings,
+        currentYear: new Date().getFullYear().toString(),
         locale: detectedLocale
       };
       
