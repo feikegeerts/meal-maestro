@@ -368,7 +368,13 @@
     "filledByAssistant": "Het formulier is ingevuld. Controleer het en sla het op.",
     "metadataSummary": "Seizoen, bron, wijn, keukenmaterialen en notities",
     "tagsSummary": "Helpen je het recept later terug te vinden",
-    "instructionsHelper": "Zet elke stap op een nieuwe regel."
+    "instructionsHelper": "Zet elke stap op een nieuwe regel.",
+    "formatting": {
+      "label": "Opmaak",
+      "bold": "Vet",
+      "italic": "Cursief",
+      "link": "Link"
+    }
   },
   "categories": {
     "breakfast": "Ontbijt",
