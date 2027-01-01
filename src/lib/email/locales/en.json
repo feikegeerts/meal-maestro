@@ -4,8 +4,7 @@
     "brandEmoji": "🍽️",
     "tagline": "Your AI-powered recipe companion",
     "expiration": "This link will expire in 24 hours for security reasons.",
-    "supportEmail": "info@meal-maestro.com",
-    "currentYear": "2026"
+    "supportEmail": "info@meal-maestro.com"
   },
   "emails": {
     "magic-link": {
