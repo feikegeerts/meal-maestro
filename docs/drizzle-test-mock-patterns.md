@@ -147,6 +147,21 @@ vi.mock("@/db", () => {
 
 ---
 
+## Pattern 4: Stateful In-Memory Database
+
+For integration tests where later calls depend on what earlier calls stored. Drizzle's real SQL runs on Node's built-in in-memory SQLite, so WHERE clauses and upserts are executed. It only contains the usage tables; see the file header for the differences from Postgres.
+
+```ts
+vi.mock("@/db", () => import("@/test-support/in-memory-usage-db"));
+import { resetUsageDb } from "@/test-support/in-memory-usage-db";
+
+beforeEach(() => resetUsageDb());
+```
+
+**Used in:** `usage-alert-emails.integration.test.ts`
+
+---
+
 ## Mocking Neon Auth (`auth.getSession`)
 
 For code using `requireAuth()` which delegates to `auth.getSession()`:
@@ -254,5 +269,6 @@ Some dependencies (such as the Neon Auth chain) are ESM-only. The repo runs test
 | Code does a single `db.select()` chain | Pattern 1 (simple) |
 | Need different DB responses per test | Pattern 2 (mutable state) |
 | Code does multiple different queries | Pattern 3 (multi-query dispatch) |
+| Later calls depend on stored state | Pattern 4 (in-memory database) |
 | Testing `requireAuth()` itself | Mock `@/lib/auth/server` |
 | Testing a route that calls `requireAuth()` | Mock `@/lib/auth-server` |
