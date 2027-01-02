@@ -1,6 +1,6 @@
 {
   "name": "meal-maestro",
-  "version": "3.13.2",
+  "version": "3.14.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -20,7 +20,6 @@
     "verify": "pnpm run type-check && pnpm run lint && pnpm run test:ci && pnpm run test:integration",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:migrate:prod": "dotenv -e .env.production.local -- drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "test:integration:cov": "vitest run --config=vitest.integration.config.ts --coverage",
     "test:e2e": "playwright test"
@@ -95,7 +94,6 @@
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "5.1.2",
     "dotenv": "^18.0.4",
-    "dotenv-cli": "^11.0.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",

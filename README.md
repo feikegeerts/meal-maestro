@@ -214,7 +214,6 @@ pnpm test:e2e             # Run Playwright browser tests
 pnpm verify               # Full check: type-check + lint + tests
 pnpm db:generate          # Generate Drizzle migration
 pnpm db:migrate           # Apply migrations (local)
-pnpm db:migrate:prod      # Apply migrations (production env)
 pnpm db:studio            # Open Drizzle Studio
 ```
 
@@ -246,7 +245,7 @@ Any test that transitively imports `@/db` must mock it to prevent Neon from conn
 - **AI chat route** has a 60s max duration (configured in `vercel.json`)
 - **Branch strategy**:
   - `preview` → auto-deploys to Vercel preview environment on push, always available at `https://meal-maestro-preview.vercel.app`
-  - `main` → production after the `preview` → `main` pull request is merged
+  - `main` → production after the owner approves the `preview` → `main` pull request (see `.github/CODEOWNERS`) and it is merged
   - Feature branches → pull request to `preview`, not to `main`
 - **DB migrations**: locally via `pnpm db:migrate`; production runs in CI, see below
 
@@ -296,7 +295,8 @@ Merge the `preview` → `main` pull request with a merge commit, not a rebase or
 squash, so both branches keep the same history and `preview` never has to be
 synced afterwards. Once it is merged and the `CI/CD` workflow passes:
 
-1. CI deploys the merged version to production.
+1. CI applies new migrations after approval (see above) and deploys the merged
+   version to production.
 2. `.github/workflows/release.yml` reads the version from `package.json`.
 3. The workflow creates the matching `v<version>` tag and GitHub Release on the
    exact `main` commit.

@@ -5,9 +5,9 @@ import { Plus, Trash2 } from "lucide-react";
 import { RecipeSection, RecipeIngredient } from "@/types/recipe";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { StructuredIngredientInput } from "@/components/ingredient-input";
+import { FormattedTextarea } from "./formatted-textarea";
 
 interface SectionsSectionProps {
   sections: RecipeSection[];
@@ -117,7 +117,7 @@ export function SectionsSection({
               >
                 {t("sectionInstructions")}
               </label>
-              <Textarea
+              <FormattedTextarea
                 id={`${section.id}-instructions`}
                 data-required
                 value={section.instructions}

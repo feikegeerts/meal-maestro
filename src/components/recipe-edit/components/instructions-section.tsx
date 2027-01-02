@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useEffect, useCallback } from "react";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { useTranslations } from "next-intl";
+import { FormattedTextarea } from "./formatted-textarea";
 
 interface InstructionsSectionProps {
   description: string;
@@ -51,18 +51,16 @@ export function InstructionsSection({
         <p className="mb-3 text-sm text-muted-foreground">
           {t("instructionsHelper")}
         </p>
-        <div className="space-y-2">
-          <Textarea
-            ref={textareaRef}
-            id="description"
-            data-required
-            value={description}
-            onChange={(e) => handleDescriptionChange(e.target.value)}
-            placeholder={t("descriptionPlaceholder")}
-            className="min-h-[160px] max-h-[80vh] resize-none overflow-y-auto md:text-base"
-            disabled={loading}
-          />
-        </div>
+        <FormattedTextarea
+          ref={textareaRef}
+          id="description"
+          data-required
+          value={description}
+          onChange={(e) => handleDescriptionChange(e.target.value)}
+          placeholder={t("descriptionPlaceholder")}
+          className="min-h-[160px] max-h-[80vh] resize-none overflow-y-auto md:text-base"
+          disabled={loading}
+        />
       </CardContent>
     </Card>
   );

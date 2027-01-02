@@ -80,6 +80,64 @@ describe("RecipeDetailView", () => {
     expect(screen.getByText("winter")).toBeInTheDocument();
   });
 
+  describe("formatted instructions", () => {
+    const formatted =
+      "1. **Boil** the *pasta*.\n2. See [the **full** guide](https://example.com/a).\n3. [Bad](javascript:alert(1)) <b>salt*</b>";
+    const section = {
+      id: "section-1",
+      title: "Sauce",
+      ingredients: [],
+      instructions: formatted,
+    };
+
+    it.each<[string, Partial<Recipe>]>([
+      ["the main instructions", { description: `${formatted}\n*Enjoy*` }],
+      ["sections", { description: "", sections: [section] }],
+    ])("shows formatting in %s", (_name, overrides) => {
+      const { container } = renderView(overrides);
+
+      expect(screen.getAllByText("Boil")[0].tagName).toBe("STRONG");
+      expect(screen.getAllByText("pasta")[0].tagName).toBe("EM");
+      const links = screen.getAllByRole("link");
+      for (const link of links) {
+        expect(link).toHaveTextContent("the full guide");
+        expect(link).toHaveAttribute("href", "https://example.com/a");
+        expect(link).toHaveAttribute("target", "_blank");
+        expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      }
+      expect(container.querySelector("b")).toBeNull();
+      expect(
+        screen.getAllByText("[Bad](javascript:alert(1)) <b>salt*</b>")[0]
+      ).toBeInTheDocument();
+    });
+
+    it("formats the text next to numbered steps", () => {
+      renderView({ description: `${formatted}\n*Enjoy*` });
+      expect(screen.getByText("Enjoy").tagName).toBe("EM");
+    });
+
+    it("keeps plain steps as a single piece of text", () => {
+      renderView({ description: "1. Use 2 * 3 eggs\n2. Add salt* [optional]" });
+      const step = screen.getByText("Add salt* [optional]");
+      expect(step.tagName).toBe("P");
+      expect(step.innerHTML).toBe("Add salt* [optional]");
+    });
+
+    it.each<[string, Partial<Recipe>]>([
+      ["the main instructions", { description: formatted }],
+      ["sections", { description: "", sections: [section] }],
+    ])("has no links in the cook mode buttons of %s", (_name, overrides) => {
+      renderView(overrides);
+      fireEvent.click(cookSwitch());
+
+      const step = screen.getByRole("button", { name: /the full guide/ });
+      expect(step.querySelector("a, p, div")).toBeNull();
+      expect(step.querySelector("strong")).toHaveTextContent("full");
+      fireEvent.click(step);
+      expect(step).toHaveAttribute("aria-pressed", "true");
+    });
+  });
+
   describe("cook mode", () => {
     const release = vi.fn();
     const request = vi.fn();
