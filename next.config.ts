@@ -7,7 +7,10 @@ import { offlineLocales, offlinePagePath } from "./src/lib/offline-page";
 const withNextIntl = createNextIntlPlugin('./src/app/i18n/request.ts');
 
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["ugreen-nas.tailb8608e.ts.net"],
+  // Hosts besides localhost that may open the dev server, such as a phone
+  allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS?.split(",")
+    .map((host) => host.trim())
+    .filter(Boolean),
   images: {
     // A changed recipe photo gets a new URL, so resized versions never go stale
     minimumCacheTTL: 60 * 60 * 24 * 31,

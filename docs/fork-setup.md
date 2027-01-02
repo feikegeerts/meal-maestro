@@ -278,7 +278,7 @@ Start your AI chat with something like:
 
 These are maintainer-specific defaults that may be worth changing in your fork:
 
-- `next.config.ts`: `allowedDevOrigins` contains the maintainer's NAS hostname (harmless, can be removed); `images.remotePatterns` allows `images.meal-maestro.com` and `**.r2.dev`.
+- `next.config.ts`: `images.remotePatterns` allows `images.meal-maestro.com` and `**.r2.dev`. To open the dev server under another host than localhost, set `ALLOWED_DEV_ORIGINS` in `.env.local`.
 - Branding/contact strings and fallback URLs (`https://meal-maestro.com`) appear in `src/app/layout.tsx`, `src/lib/seo/`, `src/messages/`, and email locales/templates; set `NEXT_PUBLIC_APP_URL` to your own URL to avoid wrong canonical/SEO links.
 - Alert recipient: `src/config/usage-limits.ts` → `ALERT_RECIPIENTS`.
 - Manifest/branding: `public/manifest.json`.
